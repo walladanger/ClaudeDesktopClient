@@ -1,0 +1,18 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "toaster",
+  "title": "Toaster",
+  "description": "toaster component, themed for the warm paper palette.",
+  "dependencies": [
+    "sonner"
+  ],
+  "registryDependencies": [],
+  "files": [
+    {
+      "path": "src/components/ui/toaster.jsx",
+      "content": "import { Toaster as Sonner, toast } from \"sonner\";\n\n/**\n * Replaces hand-rolled inline \"flash\" banners. Stacks, auto-dismisses,\n * announces to screen readers, and can't shift the layout.\n */\nfunction Toaster(props) {\n  return (\n    <Sonner\n      position=\"bottom-right\"\n      toastOptions={{\n        classNames: {\n          toast: \"!bg-card !border !border-border !text-foreground !rounded-lg !shadow-lg\",\n          description: \"!text-muted-foreground\",\n          actionButton: \"!bg-primary !text-primary-foreground\",\n          error: \"!text-destructive\",\n          success: \"!text-success\",\n        },\n      }}\n      {...props}\n    />\n  );\n}\n\nexport { Toaster, toast };\n",
+      "type": "registry:ui"
+    }
+  ],
+  "type": "registry:ui"
+}

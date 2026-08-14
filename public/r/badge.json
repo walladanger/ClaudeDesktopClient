@@ -1,0 +1,18 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "badge",
+  "title": "Badge",
+  "description": "badge component, themed for the warm paper palette.",
+  "dependencies": [
+    "class-variance-authority"
+  ],
+  "registryDependencies": [],
+  "files": [
+    {
+      "path": "src/components/ui/badge.jsx",
+      "content": "import * as React from \"react\";\nimport { cva } from \"class-variance-authority\";\nimport { cn } from \"@/lib/utils\";\n\nconst badgeVariants = cva(\n  \"inline-flex items-center rounded-full border px-2 py-0.5 text-[10.5px] font-semibold\",\n  {\n    variants: {\n      variant: {\n        default: \"border-transparent bg-primary text-primary-foreground\",\n        secondary: \"border-border bg-secondary text-muted-foreground\",\n        outline: \"border-border text-muted-foreground\",\n        success: \"border-transparent bg-success/15 text-success\",\n        destructive: \"border-transparent bg-destructive/15 text-destructive\",\n      },\n    },\n    defaultVariants: { variant: \"default\" },\n  }\n);\n\nfunction Badge({ className, variant, ...props }) {\n  return <span className={cn(badgeVariants({ variant }), className)} {...props} />;\n}\n\nexport { Badge, badgeVariants };\n",
+      "type": "registry:ui"
+    }
+  ],
+  "type": "registry:ui"
+}

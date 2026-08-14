@@ -1,0 +1,18 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "select",
+  "title": "Select",
+  "description": "select component, themed for the warm paper palette.",
+  "dependencies": [
+    "lucide-react"
+  ],
+  "registryDependencies": [],
+  "files": [
+    {
+      "path": "src/components/ui/select.jsx",
+      "content": "import * as React from \"react\";\nimport { ChevronDown } from \"lucide-react\";\nimport { cn } from \"@/lib/utils\";\n\n/**\n * Styled native select.\n *\n * Deliberate trade-off: the native element gives correct keyboard behaviour and\n * OS-native dropdown rendering for free, which suits a desktop app. Swap in\n * @radix-ui/react-select if you need custom option rendering or multi-select.\n */\nconst Select = React.forwardRef(({ className, children, ...props }, ref) => (\n  <div className=\"relative w-full\">\n    <select\n      ref={ref}\n      className={cn(\n        \"h-9 w-full appearance-none rounded-md border border-input bg-background px-3 pr-8 text-sm text-foreground\",\n        \"focus-visible:outline-none focus-visible:border-ring disabled:cursor-not-allowed disabled:opacity-50\",\n        className\n      )}\n      {...props}\n    >\n      {children}\n    </select>\n    <ChevronDown className=\"pointer-events-none absolute right-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground\" />\n  </div>\n));\nSelect.displayName = \"Select\";\n\nexport { Select };\n",
+      "type": "registry:ui"
+    }
+  ],
+  "type": "registry:ui"
+}

@@ -1,0 +1,317 @@
+@import "tailwindcss";
+
+/*
+ * shadcn components read from a fixed set of CSS variables. Mapping our warm
+ * paper/sienna palette onto those variables means every component inherits the
+ * app's look automatically — no per-component overrides, and no generic grey
+ * shadcn default.
+ *
+ * Palette source of truth stays src/theme.js for the inline-styled surfaces
+ * that haven't been migrated; these values mirror it.
+ */
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  --radius: 0.7rem;
+
+  --background: #faf8f4;         /* paper */
+  --foreground: #262320;         /* ink */
+
+  --card: #fbfaf7;
+  --card-foreground: #262320;
+  --popover: #fbfaf7;
+  --popover-foreground: #262320;
+
+  --primary: #b0472b;            /* burnt sienna accent */
+  --primary-foreground: #ffffff;
+
+  --secondary: #f0ede6;          /* sidebar */
+  --secondary-foreground: #262320;
+
+  --muted: #f0ede6;
+  --muted-foreground: #78736b;
+
+  --accent: #ebe7de;
+  --accent-foreground: #262320;
+
+  --destructive: #8a3417;
+  --destructive-foreground: #ffffff;
+
+  --border: #e1dcd1;
+  --input: #e1dcd1;
+  --ring: #b0472b;
+
+  --sidebar: #f0ede6;
+  --sidebar-foreground: #262320;
+  --sidebar-border: #e1dcd1;
+  --sidebar-accent: #faf8f4;
+  --sidebar-accent-foreground: #262320;
+  --sidebar-primary: #b0472b;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-ring: #b0472b;
+
+  --faint: #a7a196;
+  --code: #f3efe7;
+  --success: #3c6b39;
+  --warning: #b8862b;
+}
+
+.dark {
+  --background: #1b1917;
+  --foreground: #ece7df;
+
+  --card: #242019;
+  --card-foreground: #ece7df;
+  --popover: #242019;
+  --popover-foreground: #ece7df;
+
+  --primary: #c86a4a;
+  --primary-foreground: #ffffff;
+
+  --secondary: #211e1b;
+  --secondary-foreground: #ece7df;
+
+  --muted: #211e1b;
+  --muted-foreground: #a29a8e;
+
+  --accent: #2c2825;
+  --accent-foreground: #ece7df;
+
+  --destructive: #e9a183;
+  --destructive-foreground: #1b1917;
+
+  --border: #35302b;
+  --input: #35302b;
+  --ring: #c86a4a;
+
+  --sidebar: #211e1b;
+  --sidebar-foreground: #ece7df;
+  --sidebar-border: #35302b;
+  --sidebar-accent: #1b1917;
+  --sidebar-accent-foreground: #ece7df;
+  --sidebar-primary: #c86a4a;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-ring: #c86a4a;
+
+  --faint: #6e665c;
+  --code: #26221e;
+  --success: #8fbf88;
+  --warning: #d2a44e;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-faint: var(--faint);
+  --color-code: var(--code);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  /* Desktop apps shouldn't show a focus ring on mouse clicks, only keyboard. */
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  /* Every panel, log view and chat pane scrolls natively, so this - not the
+     Radix ScrollBar component - is the scrollbar the user actually sees most
+     of the time. It was a 9px hairline with a `--border` thumb on a
+     transparent track, which on the darker surfaces was invisible: content
+     was scrollable but gave no sign of it. Matched to the Radix bar: real
+     track, distinctly lighter thumb, always present when content overflows. */
+  ::-webkit-scrollbar { width: 12px; height: 12px; }
+  ::-webkit-scrollbar-track {
+    background: color-mix(in oklch, var(--secondary) 40%, transparent);
+    border-left: 1px solid color-mix(in oklch, var(--border) 60%, transparent);
+  }
+  ::-webkit-scrollbar-thumb {
+    background: color-mix(in oklch, var(--muted-foreground) 50%, transparent);
+    border: 2px solid transparent;
+    background-clip: padding-box;
+    border-radius: 999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: color-mix(in oklch, var(--muted-foreground) 70%, transparent);
+    background-clip: padding-box;
+  }
+  ::-webkit-scrollbar-corner { background: transparent; }
+}
+
+/* react-grid-layout essentials, themed rather than importing its stylesheet */
+.react-grid-layout { position: relative; }
+.react-grid-item { transition: all 180ms ease; transition-property: left, top, width, height; }
+.react-grid-item.react-draggable-dragging { transition: none; z-index: 3; opacity: 0.9; }
+.react-grid-item.react-grid-placeholder {
+  background: var(--primary); opacity: 0.15; border-radius: var(--radius);
+  transition-duration: 100ms; z-index: 2;
+}
+.react-grid-item > .react-resizable-handle {
+  position: absolute; width: 18px; height: 18px; bottom: 0; right: 0; cursor: se-resize;
+}
+.react-grid-item > .react-resizable-handle::after {
+  content: ""; position: absolute; right: 4px; bottom: 4px; width: 6px; height: 6px;
+  border-right: 2px solid var(--faint); border-bottom: 2px solid var(--faint);
+}
+
+/* ---------------------------------------------------------------------------
+ * Appearance settings.
+ *
+ * appearance.js writes these variables and toggles these classes on <html>.
+ * Defaults live here so the app renders correctly before settings load.
+ * ------------------------------------------------------------------------- */
+
+:root {
+  --chat-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --chat-font-size: 15px;
+  --chat-line-height: 1.62;
+  --chat-width: 720px;
+  --code-font-size: 13px;
+  --message-gap: 18px;
+  --block-gap: 8px;
+  --control-pad: 9px;
+}
+
+/* ---------------------------------------------------------------------------
+ * Elevation ladder.
+ *
+ * Without a consistent step between page / panel / control, nested surfaces
+ * all read as the same flat colour and depth never registers - which is what
+ * made the settings dialog look "unfinished" even though every colour was
+ * technically correct. Three steps, used consistently instead of ad-hoc
+ * background + border on every panel.
+ * ------------------------------------------------------------------------- */
+
+.surface {
+  background-color: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+/* One step darker than --card (toward --background) - for content wells
+   sitting inside a panel, like the settings scroll body. */
+.surface-sunken {
+  background-color: color-mix(in srgb, var(--background) 55%, var(--card) 45%);
+}
+
+/* One step lighter than --card (toward --popover) plus a lift shadow -
+   for anything that floats above the page: menus, hover cards, tooltips. */
+.surface-raised {
+  background-color: var(--popover);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 8px 28px -8px rgb(0 0 0 / 0.35);
+}
+
+/* ---------------------------------------------------------------------------
+ * Button press feedback: displacement plus a brief halo.
+ *
+ * Two shadows in the keyframe, deliberately: a tight ring for edge
+ * definition and a wider soft bloom for the glow. One shadow alone gives
+ * you either a hard ring or a vague smudge, not both.
+ * ------------------------------------------------------------------------- */
+
+@keyframes halo-pulse {
+  0% {
+    box-shadow:
+      0 0 0 0 color-mix(in srgb, var(--ring) 65%, transparent),
+      0 0 0 0 color-mix(in srgb, var(--ring) 45%, transparent);
+  }
+  55% {
+    box-shadow:
+      0 0 0 5px color-mix(in srgb, var(--ring) 30%, transparent),
+      0 0 14px 4px color-mix(in srgb, var(--ring) 35%, transparent);
+  }
+  100% {
+    box-shadow:
+      0 0 0 8px transparent,
+      0 0 18px 7px transparent;
+  }
+}
+
+.halo-press:active {
+  animation: halo-pulse 380ms ease-out;
+  transform: translateY(1.5px) scale(0.965);
+}
+
+.reduce-motion .halo-press:active {
+  animation: none;
+}
+
+/* Glass: translucent blurred surfaces, reserved for transient pop-over
+   layers only - dropdowns, popovers, hover cards, tooltips. NOT dialogs:
+   a full settings panel is something you read text-dense content in for a
+   while, and seeing the blurred content behind it while doing that reads as
+   confusing rather than elegant. Dialogs stay a fully opaque --card. */
+[data-slot="dropdown-menu-content"],
+[data-slot="popover-content"],
+[data-slot="hover-card-content"] {
+  background-color: color-mix(in srgb, var(--popover) 82%, transparent);
+  backdrop-filter: blur(20px) saturate(140%);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  border-top-color: color-mix(in srgb, var(--foreground) 12%, transparent);
+}
+
+.no-glass [data-slot="dropdown-menu-content"],
+.no-glass [data-slot="popover-content"],
+.no-glass [data-slot="hover-card-content"] {
+  background-color: var(--popover);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+/* Dialogs and alert-dialogs: always fully opaque, never glass. */
+[data-slot="dialog-content"],
+[data-slot="alert-dialog-content"] {
+  background-color: var(--card);
+}
+
+/* Reduce motion: kill animation without killing the interface. Transitions
+   drop to nearly nothing rather than zero, so state changes stay legible. */
+.reduce-motion *,
+.reduce-motion *::before,
+.reduce-motion *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}

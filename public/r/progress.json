@@ -1,0 +1,16 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "progress",
+  "title": "Progress",
+  "description": "progress component, themed for the warm paper palette.",
+  "dependencies": [],
+  "registryDependencies": [],
+  "files": [
+    {
+      "path": "src/components/ui/progress.jsx",
+      "content": "import * as React from \"react\";\nimport { cn } from \"@/lib/utils\";\n\n/**\n * @param {number|null} value 0-100, or null for an indeterminate state\n */\nconst Progress = React.forwardRef(({ className, value, ...props }, ref) => (\n  <div\n    ref={ref}\n    role=\"progressbar\"\n    aria-valuenow={value ?? undefined}\n    aria-valuemin={0}\n    aria-valuemax={100}\n    className={cn(\"h-1.5 w-full overflow-hidden rounded-full bg-secondary\", className)}\n    {...props}\n  >\n    <div\n      className={cn(\"h-full bg-primary transition-[width] duration-300\", value === null && \"animate-pulse opacity-60\")}\n      style={{ width: `${value ?? 8}%` }}\n    />\n  </div>\n));\nProgress.displayName = \"Progress\";\n\nexport { Progress };\n",
+      "type": "registry:ui"
+    }
+  ],
+  "type": "registry:ui"
+}

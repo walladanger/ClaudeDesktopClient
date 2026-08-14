@@ -1,0 +1,62 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <link rel="stylesheet" href="/panel-theme.css" />
+  <style>
+    .row { display:flex; justify-content:space-between; align-items:baseline; margin-bottom:8px }
+    .big { font-size:22px; font-weight:700 }
+    .sub { color:var(--muted); font-size:11px }
+    svg { width:100%; height:70px; display:block; margin-top:6px }
+    .bar { fill: var(--accent); opacity:.85 }
+    .err { color:#b0472b; font-size:12px }
+  </style>
+</head>
+<body>
+  <div class="row">
+    <span class="big" id="total">—</span>
+    <span class="sub" id="range">last 14 days</span>
+  </div>
+  <svg id="chart" viewBox="0 0 100 30" preserveAspectRatio="none"></svg>
+  <div class="sub" id="detail"></div>
+  <div class="err" id="error"></div>
+
+  <script type="module">
+    import { panel } from "/panel-sdk.js";
+
+    panel.onTheme((t) => { document.documentElement.dataset.theme = t; });
+
+    function draw(byDay) {
+      const days = [];
+      for (let i = 13; i >= 0; i--) {
+        const d = new Date(Date.now() - i * 86400000).toISOString().slice(0, 10);
+        days.push([d, byDay[d] || 0]);
+      }
+      const max = Math.max(1, ...days.map(([, n]) => n));
+      const w = 100 / days.length;
+      document.getElementById("chart").innerHTML = days
+        .map(([, n], i) => {
+          const h = (n / max) * 28;
+          return `<rect class="bar" x="${i * w + 0.6}" y="${30 - h}" width="${w - 1.2}" height="${h}" rx="0.6"/>`;
+        })
+        .join("");
+      document.getElementById("detail").textContent = `peak ${max} on the busiest day`;
+    }
+
+    async function load() {
+      try {
+        const u = await panel.usage(14);
+        document.getElementById("total").textContent = u.total;
+        draw(u.byDay || {});
+        await panel.set("lastViewed", new Date().toISOString());
+      } catch (e) {
+        document.getElementById("error").textContent = e.message;
+      }
+    }
+
+    load();
+    setInterval(load, 30000);
+    panel.ready();
+  </script>
+</body>
+</html>

@@ -1,0 +1,18 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "field",
+  "title": "Field",
+  "description": "field component, themed for the warm paper palette.",
+  "dependencies": [],
+  "registryDependencies": [
+    "label"
+  ],
+  "files": [
+    {
+      "path": "src/components/ui/field.jsx",
+      "content": "import * as React from \"react\";\nimport { Label } from \"@/components/ui/label\";\nimport { cn } from \"@/lib/utils\";\n\n/** Label + control + optional hint. The shape every settings row needs. */\nfunction Field({ label, hint, htmlFor, className, children }) {\n  return (\n    <div className={cn(\"flex-1 space-y-1.5\", className)}>\n      {label && <Label htmlFor={htmlFor}>{label}</Label>}\n      {children}\n      {hint && <p className=\"text-[11.5px] leading-snug text-faint\">{hint}</p>}\n    </div>\n  );\n}\n\n/** Title + description on the left, control on the right. */\nfunction SettingRow({ title, description, children, className }) {\n  return (\n    <div className={cn(\"flex items-center justify-between gap-4 border-b border-border/60 py-3\", className)}>\n      <div className=\"min-w-0\">\n        <div className=\"text-sm font-semibold\">{title}</div>\n        {description && <div className=\"mt-0.5 text-xs text-muted-foreground\">{description}</div>}\n      </div>\n      {children}\n    </div>\n  );\n}\n\nfunction SectionHeading({ children, className }) {\n  return (\n    <div className={cn(\"mb-2 text-[11px] font-bold uppercase tracking-wider text-faint\", className)}>{children}</div>\n  );\n}\n\nexport { Field, SettingRow, SectionHeading };\n",
+      "type": "registry:ui"
+    }
+  ],
+  "type": "registry:ui"
+}

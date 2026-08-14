@@ -1,0 +1,16 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "stat",
+  "title": "Stat",
+  "description": "stat component, themed for the warm paper palette.",
+  "dependencies": [],
+  "registryDependencies": [],
+  "files": [
+    {
+      "path": "src/components/ui/stat.jsx",
+      "content": "import { cn } from \"@/lib/utils\";\n\n/** Compact metric tile for the diagnostics panels. */\nfunction Stat({ label, value, tone = \"default\", className }) {\n  return (\n    <div className={cn(\"rounded-lg border border-border px-3 py-2.5\", className)}>\n      <div className=\"mb-0.5 text-[11px] text-faint\">{label}</div>\n      <div\n        className={cn(\n          \"text-[17px] font-bold tabular-nums\",\n          tone === \"bad\" && \"text-destructive\",\n          tone === \"good\" && \"text-success\"\n        )}\n      >\n        {value}\n      </div>\n    </div>\n  );\n}\n\nexport { Stat };\n",
+      "type": "registry:ui"
+    }
+  ],
+  "type": "registry:ui"
+}

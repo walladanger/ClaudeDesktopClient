@@ -1,0 +1,202 @@
+/**
+ * Structured logger.
+ *
+ * Writes newline-delimited JSON to <userData>/logs/app-YYYY-MM-DD.jsonl so
+ * logs are both human-readable and machine-parseable. Rotates on size,
+ * prunes on age, and redacts secrets before anything touches disk.
+ */
+
+const fs = require("fs");
+const path = require("path");
+
+const LEVELS = { debug: 10, info: 20, warn: 30, error: 40 };
+const MAX_BYTES = 5 * 1024 * 1024; // rotate at 5 MB
+
+let dir = null;
+let minLevel = LEVELS.info;
+let retentionDays = 14;
+let onRecord = null;   // optional live subscriber (renderer log viewer)
+let plainFile = null;  // human-readable mirror of the current session
+let sessionId = null;
+let sessionVersion = "";
+const preInit = [];    // records emitted before init(), flushed on init
+
+function init({ userDataPath, level = "info", retention = 14, appVersion = "" } = {}) {
+  dir = path.join(userDataPath, "logs");
+  minLevel = LEVELS[level] ?? LEVELS.info;
+  retentionDays = retention;
+  sessionId = new Date().toISOString().replace(/[:.]/g, "-");
+  sessionVersion = appVersion || "";
+
+  try {
+    fs.mkdirSync(dir, { recursive: true });
+    prune();
+
+    // A plain-text mirror of this session only. Overwritten each launch so
+    // "send me your log" is one small, readable file rather than a haystack.
+    plainFile = path.join(dir, "session-latest.log");
+    fs.writeFileSync(plainFile,
+      `Claude Desktop v${appVersion || "?"} — session log\nstarted ${new Date().toISOString()}\n` +
+      `${"=".repeat(60)}\n`);
+  } catch (e) {
+    console.error("logger init failed:", e.message);
+  }
+
+  // Anything logged before the logger was ready still gets written.
+  const buffered = preInit.splice(0, preInit.length);
+  for (const rec of buffered) persist(rec);
+  if (buffered.length) write("info", "logger", "flushedPreInitRecords", { count: buffered.length });
+}
+
+function setLevel(level) { minLevel = LEVELS[level] ?? LEVELS.info; }
+function subscribe(fn) { onRecord = fn; }
+function logDir() { return dir; }
+
+/* ----------------------------- redaction ----------------------------- */
+
+const SECRET_KEY = /(api[-_]?key|secret|token|password|authorization|bearer)/i;
+const SECRET_VALUE = /\b(sk-ant-[A-Za-z0-9_-]{8,}|sk-[A-Za-z0-9]{20,}|ghp_[A-Za-z0-9]{20,})\b/g;
+
+function redact(value, depth = 0) {
+  if (depth > 6) return "[deep]";
+  if (typeof value === "string") return value.replace(SECRET_VALUE, "[redacted]");
+  if (Array.isArray(value)) return value.slice(0, 50).map((v) => redact(v, depth + 1));
+  if (value && typeof value === "object") {
+    const out = {};
+    for (const [k, v] of Object.entries(value)) {
+      out[k] = SECRET_KEY.test(k) ? "[redacted]" : redact(v, depth + 1);
+    }
+    return out;
+  }
+  return value;
+}
+
+/* ------------------------------ writing ------------------------------ */
+
+function currentFile() {
+  const day = new Date().toISOString().slice(0, 10);
+  const v = sessionVersion ? `-v${sessionVersion}` : "";
+  return path.join(dir, `app-${day}${v}.jsonl`);
+}
+
+function rotateIfNeeded(file) {
+  try {
+    const { size } = fs.statSync(file);
+    if (size < MAX_BYTES) return;
+    fs.renameSync(file, file.replace(/\.jsonl$/, `.${Date.now()}.jsonl`));
+  } catch { /* file may not exist yet */ }
+}
+
+function prune() {
+  if (!dir) return;
+  const cutoff = Date.now() - retentionDays * 86400000;
+  try {
+    for (const f of fs.readdirSync(dir)) {
+      const p = path.join(dir, f);
+      if (fs.statSync(p).mtimeMs < cutoff) fs.unlinkSync(p);
+    }
+  } catch { /* best effort */ }
+}
+
+/** Write one already-built record to disk, in both formats. */
+function persist(record) {
+  if (!dir) return;
+  const file = currentFile();
+  rotateIfNeeded(file);
+  try { fs.appendFileSync(file, JSON.stringify(record) + "\n"); } catch { /* never throw from logging */ }
+
+  if (plainFile) {
+    const extra = Object.entries(record)
+      .filter(([k]) => !["ts", "level", "scope", "event"].includes(k))
+      .map(([k, v]) => `${k}=${typeof v === "object" ? JSON.stringify(v) : v}`)
+      .join(" ");
+    const line = `${record.ts.slice(11, 23)}  ${record.level.toUpperCase().padEnd(5)} ${record.scope.padEnd(9)} ${record.event}${extra ? "  " + extra : ""}\n`;
+    try { fs.appendFileSync(plainFile, line); } catch { /* ignore */ }
+  }
+}
+
+function write(level, scope, event, data) {
+  if (LEVELS[level] < minLevel) return;
+  const record = {
+    ts: new Date().toISOString(),
+    level,
+    scope,
+    event,
+    ...(data ? redact(data) : {}),
+  };
+
+  // Always mirror to stdout so a terminal launch shows activity live.
+  const tag = `[${level}] ${scope}: ${event}`;
+  if (level === "error") console.error(tag, data?.error || "");
+  else if (level === "warn") console.warn(tag);
+  else console.log(tag);
+
+  // Before init() there is nowhere to write yet — hold it rather than lose it.
+  if (!dir) {
+    preInit.push(record);
+    if (preInit.length > 500) preInit.shift();
+    return;
+  }
+
+  persist(record);
+  try { onRecord?.(record); } catch { /* ignore */ }
+}
+
+const scoped = (scope) => ({
+  debug: (event, data) => write("debug", scope, event, data),
+  info: (event, data) => write("info", scope, event, data),
+  warn: (event, data) => write("warn", scope, event, data),
+  error: (event, data) => write("error", scope, event, data),
+});
+
+/* ------------------------------ reading ------------------------------ */
+
+/** Most recent entries, newest first. */
+function tail({ limit = 300, level = "debug", search = "" } = {}) {
+  if (!dir) return [];
+  let files;
+  try {
+    files = fs.readdirSync(dir).filter((f) => f.endsWith(".jsonl")).sort().reverse();
+  } catch { return []; }
+
+  const min = LEVELS[level] ?? 0;
+  const needle = search.toLowerCase();
+  const out = [];
+
+  for (const f of files) {
+    let lines;
+    try { lines = fs.readFileSync(path.join(dir, f), "utf8").split("\n"); } catch { continue; }
+    for (let i = lines.length - 1; i >= 0; i--) {
+      const l = lines[i].trim();
+      if (!l) continue;
+      let rec;
+      try { rec = JSON.parse(l); } catch { continue; }
+      if ((LEVELS[rec.level] ?? 0) < min) continue;
+      if (needle && !l.toLowerCase().includes(needle)) continue;
+      out.push(rec);
+      if (out.length >= limit) return out;
+    }
+  }
+  return out;
+}
+
+/** Path of the readable single-session log, for "send me your log". */
+function sessionLogPath() { return plainFile; }
+
+function stats() {
+  if (!dir) return { files: 0, bytes: 0 };
+  try {
+    const files = fs.readdirSync(dir).filter((f) => f.endsWith(".jsonl"));
+    const bytes = files.reduce((n, f) => n + fs.statSync(path.join(dir, f)).size, 0);
+    return { files: files.length, bytes };
+  } catch { return { files: 0, bytes: 0 }; }
+}
+
+function clear() {
+  if (!dir) return;
+  try {
+    for (const f of fs.readdirSync(dir)) fs.unlinkSync(path.join(dir, f));
+  } catch { /* ignore */ }
+}
+
+module.exports = { init, setLevel, subscribe, scoped, tail, stats, clear, prune, logDir, sessionLogPath, redact, LEVELS };

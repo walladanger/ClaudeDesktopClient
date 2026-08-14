@@ -1,0 +1,18 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "scroll-area",
+  "title": "Scroll Area",
+  "description": "scroll-area component, themed for the warm paper palette.",
+  "dependencies": [
+    "@radix-ui/react-scroll-area"
+  ],
+  "registryDependencies": [],
+  "files": [
+    {
+      "path": "src/components/ui/scroll-area.jsx",
+      "content": "import * as React from \"react\";\nimport * as ScrollAreaPrimitive from \"@radix-ui/react-scroll-area\";\nimport { cn } from \"@/lib/utils\";\n\nconst ScrollArea = React.forwardRef(({ className, children, viewportRef, ...props }, ref) => (\n  <ScrollAreaPrimitive.Root ref={ref} className={cn(\"relative overflow-hidden\", className)} {...props}>\n    <ScrollAreaPrimitive.Viewport ref={viewportRef} className=\"size-full rounded-[inherit]\">\n      {children}\n    </ScrollAreaPrimitive.Viewport>\n    <ScrollAreaPrimitive.Scrollbar\n      orientation=\"vertical\"\n      className=\"flex w-2 touch-none select-none p-0.5 transition-colors\"\n    >\n      <ScrollAreaPrimitive.Thumb className=\"relative flex-1 rounded-full bg-border\" />\n    </ScrollAreaPrimitive.Scrollbar>\n    <ScrollAreaPrimitive.Corner />\n  </ScrollAreaPrimitive.Root>\n));\nScrollArea.displayName = \"ScrollArea\";\n\nexport { ScrollArea };\n",
+      "type": "registry:ui"
+    }
+  ],
+  "type": "registry:ui"
+}

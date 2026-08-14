@@ -1,0 +1,10 @@
+{
+  "id": "usage-sparkline",
+  "name": "Usage sparkline",
+  "description": "Requests per day over the last two weeks, drawn from local telemetry.",
+  "version": "1.0.0",
+  "author": "example",
+  "entry": "index.html",
+  "permissions": ["usage.read", "storage"],
+  "defaultSize": { "w": 5, "h": 5 }
+}

@@ -1,0 +1,13 @@
+/* Optional: link this in a panel to inherit the host's palette. */
+:root {
+  --bg: #faf8f4; --fg: #262320; --muted: #78736b; --faint: #a7a196;
+  --border: #e1dcd1; --accent: #b0472b; --card: #fbfaf7; --code: #f3efe7;
+}
+:root[data-theme="dark"] {
+  --bg: #1b1917; --fg: #ece7df; --muted: #a29a8e; --faint: #6e665c;
+  --border: #35302b; --accent: #c86a4a; --card: #242019; --code: #26221e;
+}
+body {
+  margin: 0; padding: 12px; background: var(--bg); color: var(--fg);
+  font: 13px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}

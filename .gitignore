@@ -1,0 +1,21 @@
+# Installed and derived artefacts. The portable build is ~115 MB and is
+# rebuilt from this tree on demand, so it has no business in git history.
+node_modules/
+dist/
+*.zip
+ClaudeDesktop-portable-*/
+ClaudeDesktop-v*/
+
+# Vite drops a timestamped config shim beside the real one during builds.
+vite.config.mjs.timestamp-*
+
+# Local scratch
+*.log
+.DS_Store
+Thumbs.db
+
+# Benchmark results are machine-specific measurements, not source. A baseline
+# taken on one machine says nothing on another, and committing them would make
+# every run show up as a diff.
+bench/runs/
+bench/baseline.json
