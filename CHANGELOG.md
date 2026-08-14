@@ -1,3 +1,28 @@
+## 1.3.9
+
+Changed
+- **userData now lives in the project folder**, at
+  `D:\CODING PROJECTS\ClaudeDesktopClient\ClaudeDesktopClient-userdata\`.
+  Electron's default put it under `%APPDATA%` on C:, which split the project
+  across two drives — source on D:, chats and settings on C:. Everything to do
+  with the project is now in one folder space, and it survives a Windows
+  reinstall along with the rest of D:.
+- That folder is deliberately **not** versioned, unlike the app and data
+  folders. Chats, settings, downloaded engines and imported GGUFs are
+  continuous across releases; a version in this path would empty the app on
+  every bump and need a fresh migration each time.
+- Overridable with the `CDC_USER_DATA` environment variable, and falls back to
+  the platform default if the drive is absent or not writable — verified by
+  writing a probe file, not by trusting `mkdir`.
+
+Fixed
+- The 1.3.8 userData migration tested "does the directory exist", which
+  relocating userData made permanently true — the directory is created before
+  the check runs. It now tests for `settings.json`, which is what actually
+  distinguishes a migrated directory from an empty one, and searches
+  `%APPDATA%` explicitly rather than inferring the location from the current
+  path.
+
 ## 1.3.8
 
 Changed

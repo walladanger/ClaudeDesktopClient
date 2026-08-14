@@ -17,6 +17,42 @@ const logger = require("./logger");
 let bootFailure = null;
 
 /* ---------------------------------------------------------------------------
+ * Keep the whole project in one place: userData lives beside the source.
+ *
+ * Electron's default is %APPDATA%\<productName>, which scatters the project
+ * across two drives - source on D:, chats and settings on C:. Pointing it at
+ * the project folder means one directory holds everything, and it survives a
+ * Windows reinstall along with the rest of D:.
+ *
+ * Deliberately NOT versioned, unlike the app and data folders. Chats,
+ * settings, downloaded engines and imported GGUFs are continuous across
+ * versions - putting a version in this path would empty the app on every
+ * release and need a fresh migration each time.
+ *
+ * This must run before ANY call to app.getPath("userData"), including the
+ * logger's, which is why it sits above everything else.
+ * ------------------------------------------------------------------------- */
+const USER_DATA_DIR = process.env.CDC_USER_DATA
+  || "D:\\CODING PROJECTS\\ClaudeDesktopClient\\ClaudeDesktopClient-userdata";
+
+let userDataRelocation = null;
+try {
+  const previous = app.getPath("userData");
+  fs.mkdirSync(USER_DATA_DIR, { recursive: true });
+  // mkdir succeeding does not prove the location is writable on a removable
+  // or network drive, so prove it before committing the app to living there.
+  const probe = path.join(USER_DATA_DIR, ".write-test");
+  fs.writeFileSync(probe, "");
+  fs.unlinkSync(probe);
+  app.setPath("userData", USER_DATA_DIR);
+  userDataRelocation = { from: previous, to: USER_DATA_DIR };
+} catch (e) {
+  // A missing D: drive must not stop the app starting. Fall back to the
+  // platform default and say so once the logger exists.
+  userDataRelocation = { to: USER_DATA_DIR, error: e.message, using: app.getPath("userData") };
+}
+
+/* ---------------------------------------------------------------------------
  * Carry forward the previous name's data directory.
  *
  * Electron derives userData from productName, so renaming the app to
@@ -30,16 +66,25 @@ let bootFailure = null;
  * ------------------------------------------------------------------------- */
 function migrateUserData() {
   const current = app.getPath("userData");
-  if (fs.existsSync(current)) return null;
 
-  const roaming = path.dirname(current);
-  const legacy = ["claude-desktop-client", "Claude Desktop", "claudedesktopclient"]
+  // "Already exists" is no longer the right test: relocating userData creates
+  // the directory before this runs, so it always exists and is usually empty.
+  // Settings being present is what actually means "already migrated".
+  if (fs.existsSync(path.join(current, "settings.json"))) return null;
+
+  // Look where Electron would have put it under each name this app has had,
+  // rather than inferring from the current path — which now points at the
+  // project folder, not %APPDATA%.
+  const roaming = app.getPath("appData");
+  const legacy = ["ClaudeDesktopClient", "claudedesktopclient", "claude-desktop-client", "Claude Desktop"]
     .map((n) => path.join(roaming, n))
-    .find((p) => fs.existsSync(p) && p !== current);
+    .find((p) => p !== current && fs.existsSync(path.join(p, "settings.json")));
   if (!legacy) return null;
 
   try {
-    fs.cpSync(legacy, current, { recursive: true });
+    // Copy, never move. If this turns out to have picked the wrong source,
+    // the original is still sitting there intact.
+    fs.cpSync(legacy, current, { recursive: true, force: false, errorOnExist: false });
     return { from: legacy, to: current };
   } catch (e) {
     return { from: legacy, to: current, error: e.message };
@@ -88,6 +133,9 @@ let log = logger.scoped("main");
 // Reported now rather than at migration time, because the logger did not exist
 // yet when it happened. A silent successful migration is fine; a failed one
 // means the user's chats are still under the old name and need attention.
+if (userDataRelocation?.error) log.error("userData.relocationFailed", userDataRelocation);
+else if (userDataRelocation) log.info("userData.relocated", userDataRelocation);
+
 if (migration) {
   if (migration.error) log.error("userData.migrationFailed", migration);
   else log.info("userData.migrated", migration);
