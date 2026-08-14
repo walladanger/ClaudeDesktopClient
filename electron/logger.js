@@ -21,8 +21,56 @@ let sessionId = null;
 let sessionVersion = "";
 const preInit = [];    // records emitted before init(), flushed on init
 
-function init({ userDataPath, level = "info", retention = 14, appVersion = "" } = {}) {
-  dir = path.join(userDataPath, "logs");
+/**
+ * Where pre-init records go the moment they happen.
+ *
+ * Buffering them in an array and flushing on init() is fine right up until the
+ * process dies BEFORE init() - which is precisely the crash worth having a log
+ * of. The buffer is memory, and memory does not survive a hard exit.
+ *
+ * So every pre-init record is also appended straight to a boot file in the
+ * system temp directory, which needs no configuration and no Electron. If
+ * startup completes normally these get folded into the real log and the boot
+ * file is removed; if it doesn't, the file is sitting there afterwards.
+ */
+const bootFile = path.join(
+  require("os").tmpdir(),
+  `claudedesktopclient-boot-${process.pid}.log`,
+);
+
+function bootWrite(rec) {
+  try {
+    fs.appendFileSync(bootFile, `${rec.ts} ${rec.level} ${rec.scope} ${rec.event} ` +
+      `${rec.data ? JSON.stringify(rec.data) : ""}\n`);
+  } catch { /* a logger that throws is worse than one that misses a line */ }
+}
+
+/**
+ * @param {string} [opts.logDir] absolute path to log into. Falls back to
+ *   <userData>/logs when blank, unset, or not writable - a configured drive
+ *   that isn't present must not stop the app from logging at all.
+ */
+function init({ userDataPath, level = "info", retention = 14, appVersion = "", logDir = "" } = {}) {
+  const fallback = path.join(userDataPath, "logs");
+  dir = fallback;
+
+  if (logDir) {
+    try {
+      fs.mkdirSync(logDir, { recursive: true });
+      // mkdir succeeding is not proof of writability on Windows shares and
+      // removable drives, so prove it before committing to the location.
+      const probe = path.join(logDir, ".write-test");
+      fs.writeFileSync(probe, "");
+      fs.unlinkSync(probe);
+      dir = logDir;
+    } catch (e) {
+      dir = fallback;
+      preInit.push({
+        ts: new Date().toISOString(), level: "warn", scope: "logger",
+        event: "logDirUnusable", data: { logDir, error: e.message, using: fallback },
+      });
+    }
+  }
   minLevel = LEVELS[level] ?? LEVELS.info;
   retentionDays = retention;
   sessionId = new Date().toISOString().replace(/[:.]/g, "-");
@@ -36,7 +84,7 @@ function init({ userDataPath, level = "info", retention = 14, appVersion = "" } 
     // "send me your log" is one small, readable file rather than a haystack.
     plainFile = path.join(dir, "session-latest.log");
     fs.writeFileSync(plainFile,
-      `Claude Desktop v${appVersion || "?"} — session log\nstarted ${new Date().toISOString()}\n` +
+      `ClaudeDesktopClient v${appVersion || "?"} — session log\nstarted ${new Date().toISOString()}\n` +
       `${"=".repeat(60)}\n`);
   } catch (e) {
     console.error("logger init failed:", e.message);
@@ -45,7 +93,14 @@ function init({ userDataPath, level = "info", retention = 14, appVersion = "" } 
   // Anything logged before the logger was ready still gets written.
   const buffered = preInit.splice(0, preInit.length);
   for (const rec of buffered) persist(rec);
-  if (buffered.length) write("info", "logger", "flushedPreInitRecords", { count: buffered.length });
+  if (buffered.length) {
+    write("info", "logger", "flushedPreInitRecords", { count: buffered.length, dir });
+  }
+
+  // Startup got far enough to have a real log, so the emergency copy is now
+  // redundant. Anything left in tmp is therefore a startup that did NOT get
+  // this far, which is exactly what makes a stray boot file meaningful.
+  try { fs.unlinkSync(bootFile); } catch { /* never existed, or already gone */ }
 }
 
 function setLevel(level) { minLevel = LEVELS[level] ?? LEVELS.info; }
@@ -131,10 +186,13 @@ function write(level, scope, event, data) {
   else if (level === "warn") console.warn(tag);
   else console.log(tag);
 
-  // Before init() there is nowhere to write yet — hold it rather than lose it.
+  // Before init() there is no configured destination yet. Hold the record for
+  // the real log, but also put it on disk immediately — the buffer alone would
+  // vanish with the process if startup is what crashed.
   if (!dir) {
     preInit.push(record);
     if (preInit.length > 500) preInit.shift();
+    bootWrite(record);
     return;
   }
 

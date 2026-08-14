@@ -1,3 +1,35 @@
+## 1.3.8
+
+Changed
+- **One canonical name: ClaudeDesktopClient.** It was previously five things at
+  once — `claude-desktop-client`, `Claude Desktop`, `ClaudeDesktop.exe`,
+  `com.warwick.claudedesktop` and a `cdw-136-src` working folder. The repo,
+  exe, appId, folders and zips now all read the same, and every artefact
+  carries the version: folder, zip and git tag are all `v1.3.8`.
+- Project lives at `D:\CODING PROJECTS\ClaudeDesktopClient\`, with the working
+  tree in `ClaudeDesktopClient-v1.3.8\` and an adjacent
+  `ClaudeDesktopClient-v1.3.8-data\` holding release zips, docs and previous
+  portable builds.
+- **Logs default to `D:\DEBUGGING LOGS\ClaudeDesktopClient\`** — live JSONL and
+  every export, in one folder named after the app rather than a dozen called
+  "logs" or "debug". Configurable via `logDir`; falls back to
+  `<userData>/logs` if the drive is absent or not writable, verified by
+  actually writing a probe file rather than trusting mkdir.
+
+Added
+- `userData` migration. Renaming the app moved Electron's data directory, which
+  would have made every chat, setting and downloaded engine appear to vanish.
+  On first launch under the new name the previous directory is copied across,
+  and only when the new one does not already exist.
+- Crash-safe startup logging. Records emitted before `logger.init()` were held
+  in an in-memory buffer and flushed once the log directory existed — fine
+  unless the process died first, which is precisely the crash worth having a
+  log of. They now also append to a boot file in temp as they happen. A
+  completed startup deletes it, so a leftover boot file is itself the signal
+  that startup failed.
+- Nine assertions in `test-logging.js` covering the configured log directory,
+  the fallback, and the boot file's lifecycle.
+
 ## 1.3.7
 
 Added

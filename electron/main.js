@@ -16,13 +16,68 @@ const logger = require("./logger");
 
 let bootFailure = null;
 
+/* ---------------------------------------------------------------------------
+ * Carry forward the previous name's data directory.
+ *
+ * Electron derives userData from productName, so renaming the app to
+ * ClaudeDesktopClient in 1.3.8 pointed it at a brand new empty folder — every
+ * chat, setting, downloaded engine and imported GGUF would have silently
+ * appeared to be gone. They were never deleted, just orphaned under the old
+ * name, which is arguably worse: it looks like data loss.
+ *
+ * Copy once, on first launch under the new name, and only when the new
+ * directory does not already exist so this can never clobber newer data.
+ * ------------------------------------------------------------------------- */
+function migrateUserData() {
+  const current = app.getPath("userData");
+  if (fs.existsSync(current)) return null;
+
+  const roaming = path.dirname(current);
+  const legacy = ["claude-desktop-client", "Claude Desktop", "claudedesktopclient"]
+    .map((n) => path.join(roaming, n))
+    .find((p) => fs.existsSync(p) && p !== current);
+  if (!legacy) return null;
+
+  try {
+    fs.cpSync(legacy, current, { recursive: true });
+    return { from: legacy, to: current };
+  } catch (e) {
+    return { from: legacy, to: current, error: e.message };
+  }
+}
+
+const migration = migrateUserData();
+
+/**
+ * The log directory has to be known before the first log line, which is before
+ * store.js is loaded. So settings.json is read directly here rather than
+ * through the store — a few lines of duplication to avoid a module-load order
+ * dependency in the one path that has to work when module loading is broken.
+ */
+function configuredLogDir() {
+  try {
+    const raw = fs.readFileSync(path.join(app.getPath("userData"), "settings.json"), "utf8");
+    const parsed = JSON.parse(raw);
+    if (typeof parsed.logDir === "string") return parsed.logDir;
+  } catch { /* no settings yet, or unreadable - fall through to the default */ }
+  // Matches DEFAULTS.logDir in store.js. Stated in both places on purpose:
+  // this one has to work before store.js exists.
+  return "D:\\DEBUGGING LOGS\\ClaudeDesktopClient";
+}
+
 try {
-  logger.init({ userDataPath: app.getPath("userData"), level: "debug", retention: 14, appVersion: app.getVersion() });
+  logger.init({
+    userDataPath: app.getPath("userData"),
+    logDir: configuredLogDir(),
+    level: "debug",
+    retention: 14,
+    appVersion: app.getVersion(),
+  });
 } catch (e) {
   // Absolute last resort: if even the logger can't start, leave a breadcrumb.
   try {
     fs.appendFileSync(
-      path.join(os.tmpdir(), "claude-desktop-boot-failure.log"),
+      path.join(os.tmpdir(), "claudedesktopclient-boot-failure.log"),
       `${new Date().toISOString()} logger.init failed: ${e.stack}\n`
     );
   } catch { /* nothing more we can do */ }
@@ -30,7 +85,16 @@ try {
 
 let log = logger.scoped("main");
 
+// Reported now rather than at migration time, because the logger did not exist
+// yet when it happened. A silent successful migration is fine; a failed one
+// means the user's chats are still under the old name and need attention.
+if (migration) {
+  if (migration.error) log.error("userData.migrationFailed", migration);
+  else log.info("userData.migrated", migration);
+}
+
 log.info("boot.begin", {
+  logDir: logger.logDir(),
   appVersion: app.getVersion(),
   electron: process.versions.electron,
   chrome: process.versions.chrome,

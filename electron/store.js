@@ -56,6 +56,13 @@ const DEFAULTS = {
   logLevel: "info",
   logRetentionDays: 14,
   telemetryEnabled: true,
+
+  // Logs live on D:, in a folder named after this app, so they survive a
+  // Windows reinstall and are never confused with the half-dozen other
+  // folders called "logs" or "debug". Both the live JSONL stream and every
+  // export land here. Blank falls back to <userData>/logs, which is what
+  // happens automatically if the drive is missing or not writable.
+  logDir: "D:\\DEBUGGING LOGS\\ClaudeDesktopClient",
 };
 
 let cache = null;
