@@ -843,9 +843,13 @@ ipcMain.handle("dataDir:set", (_e, dir) => {
   try {
     fs.mkdirSync(dir, { recursive: true });
     // mkdir succeeding does not prove writability on a removable or network
-    // drive, so prove it before committing the app to living there.
-    const probe = path.join(dir, ".write-test");
-    fs.writeFileSync(probe, "");
+    // drive, so prove it before committing the app to living there. Use a
+    // uniquely-named probe created with the exclusive flag (O_CREAT|O_EXCL)
+    // so it can never truncate or delete a pre-existing file.
+    const probe = path.join(dir, ".write-test-" + require("crypto").randomUUID());
+    const fd = fs.openSync(probe, "wx");
+    fs.writeSync(fd, "probe");
+    fs.closeSync(fd);
     fs.unlinkSync(probe);
 
     // Copy, never move, and never clobber: anything already in the new
