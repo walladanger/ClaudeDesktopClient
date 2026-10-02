@@ -32,7 +32,27 @@ let bootFailure = null;
  * This must run before ANY call to app.getPath("userData"), including the
  * logger's, which is why it sits above everything else.
  * ------------------------------------------------------------------------- */
-const USER_DATA_DIR = process.env.CDC_USER_DATA
+// The user's chosen data location, persisted next to the executable. It lives
+// OUTSIDE userData on purpose: settings.json is inside userData, so it cannot
+// hold the answer to "where is userData?" - a chicken-and-egg the exe-adjacent
+// file sidesteps. Read before logger.init() so the very first log line lands
+// in the right place.
+const DATA_DIR_JSON = path.join(path.dirname(process.execPath), "dataDir.json");
+
+function readDataDirJson() {
+  try {
+    const parsed = JSON.parse(fs.readFileSync(DATA_DIR_JSON, "utf8"));
+    if (typeof parsed.dataDir === "string" && parsed.dataDir.trim()) {
+      return parsed.dataDir.trim();
+    }
+  } catch { /* no dataDir.json yet, or unreadable - fall through to the default */ }
+  return null;
+}
+
+// Precedence: the user's explicit choice, then the env override, then the
+// owner default. Whichever wins is what userData is relocated to below.
+const USER_DATA_DIR = readDataDirJson()
+  || process.env.CDC_USER_DATA
   || "D:\\CODING PROJECTS\\ClaudeDesktopClient\\ClaudeDesktopClient-userdata";
 
 let userDataRelocation = null;
@@ -227,7 +247,8 @@ function initObservability() {
   metrics.setLogger?.(logger.scoped("metrics"));
   bench.setLogger?.(logger.scoped("bench"));
   bench.init(app.getPath("userData"));
-  engines.init(store.load().dataDir || app.getPath("userData"));
+  // Engines live in the relocated userData, wherever the user pointed it.
+  engines.init(app.getPath("userData"));
   panelBridge.setLogger?.(logger.scoped("panels"));
   panels.init(app.getPath("userData"));
   mcp.setLogger?.(logger.scoped("mcp"));
@@ -757,6 +778,93 @@ ipcMain.handle("app:info", () => ({
   platform: process.platform,
   arch: process.arch,
 }));
+
+/* --------------------------- data location ------------------------------ */
+/*
+ * Where all app data lives. The choice is persisted in dataDir.json next to
+ * the executable (see readDataDirJson above) and applied on the NEXT launch,
+ * because app.setPath("userData", ...) only takes effect before the app is
+ * running - by the time the user changes it, every module has already cached
+ * the old path. So a change migrates the data, records the choice, and asks
+ * for a restart.
+ */
+
+ipcMain.handle("dataDir:get", () => ({
+  current: app.getPath("userData"),
+  custom: readDataDirJson(),
+  jsonPath: DATA_DIR_JSON,
+}));
+
+ipcMain.handle("dataDir:pick", async () => {
+  const res = await dialog.showOpenDialog(win, {
+    title: "Choose where ClaudeDesktopClient stores its data",
+    properties: ["openDirectory", "createDirectory"],
+    defaultPath: app.getPath("userData"),
+  });
+  if (res.canceled) return { ok: false, canceled: true };
+  return { ok: true, dir: res.filePaths[0] };
+});
+
+ipcMain.handle("dataDir:set", (_e, dir) => {
+  if (typeof dir !== "string" || !dir.trim()) return { ok: false, error: "No folder chosen." };
+  dir = dir.trim();
+  const from = app.getPath("userData");
+
+  // Picking the same folder is a no-op, not an error. Compare
+  // case-insensitively (Windows paths are case-insensitive).
+  if (path.resolve(from).toLowerCase() === path.resolve(dir).toLowerCase()) {
+    return { ok: true, changed: false, dir, restart: false };
+  }
+  // Copying a folder into itself (or its ancestor) would recurse forever or
+  // clobber the source, so refuse both directions up front. Compare
+  // case-insensitively: Windows paths are case-insensitive, so D:\Data and
+  // D:\data are the same folder.
+  const a = path.resolve(from).toLowerCase(), b = path.resolve(dir).toLowerCase();
+  if (b.startsWith(a + path.sep.toLowerCase()) || a.startsWith(b + path.sep.toLowerCase())) {
+    return { ok: false, error: "The new location can't be inside - or contain - the current data folder." };
+  }
+
+  try {
+    fs.mkdirSync(dir, { recursive: true });
+    // mkdir succeeding does not prove writability on a removable or network
+    // drive, so prove it before committing the app to living there.
+    const probe = path.join(dir, ".write-test");
+    fs.writeFileSync(probe, "");
+    fs.unlinkSync(probe);
+
+    // Copy, never move, and never clobber: anything already in the new
+    // location wins, so a wrong choice can't destroy data. The original stays
+    // intact until the user confirms the new location works.
+    if (fs.existsSync(from)) {
+      fs.cpSync(from, dir, { recursive: true, force: false, errorOnExist: false });
+    }
+
+    // Commit last - this is the point of no return. If the copy above threw,
+    // we never reach here and the app keeps using the old location.
+    fs.writeFileSync(DATA_DIR_JSON, JSON.stringify({ dataDir: dir, setAt: new Date().toISOString() }, null, 2));
+    log.info("dataDir.changed", { from, to: dir });
+    return { ok: true, changed: true, dir, restart: true };
+  } catch (e) {
+    log.error("dataDir.setFailed", { from, to: dir, error: e.message });
+    return { ok: false, error: e.message };
+  }
+});
+
+ipcMain.handle("dataDir:reset", () => {
+  try {
+    if (fs.existsSync(DATA_DIR_JSON)) fs.unlinkSync(DATA_DIR_JSON);
+    log.info("dataDir.reset");
+    return { ok: true, restart: true };
+  } catch (e) {
+    return { ok: false, error: e.message };
+  }
+});
+
+ipcMain.handle("app:relaunch", () => {
+  log.info("app.relaunch");
+  app.relaunch();
+  app.quit();
+});
 
 /* ------------------------------ models -------------------------------- */
 

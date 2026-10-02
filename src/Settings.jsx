@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from "react";
 import {
-  X, Sun, Moon, Cpu, Cloud, HardDrive, Puzzle, Check, RefreshCw, Plug, SlidersHorizontal, Activity, FolderOpen, Download, Copy, Trash2, HeartPulse, Plus, Waypoints, ShieldCheck, Split, Eye, EyeOff, Power, Search, DownloadCloud, FileBox, HardDriveDownload, FolderSearch, Server, ExternalLink, Wifi, ChevronDown, SquareTerminal,
+  X, Sun, Moon, Cpu, Cloud, HardDrive, Puzzle, Check, RefreshCw, RotateCcw, Plug, SlidersHorizontal, Activity, FolderOpen, Download, Copy, Trash2, HeartPulse, Plus, Waypoints, ShieldCheck, Split, Eye, EyeOff, Power, Search, DownloadCloud, FileBox, HardDriveDownload, FolderSearch, Server, ExternalLink, Wifi, ChevronDown, SquareTerminal,
 } from "lucide-react";
 
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -1442,6 +1442,82 @@ const sel = (c) => ({ width: "100%", padding: "8px 11px", borderRadius: 9, borde
 
 /* ------------------------------ diagnostics ----------------------------- */
 
+function DataLocation({ c }) {
+  const [info, setInfo] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState(null);
+  const [pendingRestart, setPendingRestart] = useState(false);
+
+  const load = useCallback(async () => {
+    try { setInfo(await api.dataDir.get()); } catch { /* main process not ready yet */ }
+  }, []);
+  useEffect(() => { load(); }, [load]);
+
+  const flash = (m) => { setNote(m); setTimeout(() => setNote(null), 4500); };
+
+  const change = async () => {
+    const picked = await api.dataDir.pick();
+    if (!picked.ok || picked.canceled) return;
+    setBusy(true);
+    const res = await api.dataDir.set(picked.dir);
+    setBusy(false);
+    if (!res.ok) { flash(`Couldn't move data: ${res.error}`); return; }
+    if (res.changed) { setPendingRestart(true); flash("Data moved. Restart to use the new location."); load(); }
+    else flash("That's already the current location.");
+  };
+
+  const reset = async () => {
+    setBusy(true);
+    const res = await api.dataDir.reset();
+    setBusy(false);
+    if (!res.ok) { flash(`Couldn't reset: ${res.error}`); return; }
+    setPendingRestart(true);
+    flash("Reset. Restart to use the default location.");
+    load();
+  };
+
+  return (
+    <div style={{ marginBottom: 18 }}>
+      <SubHead c={c}>Data location</SubHead>
+      <div style={{ fontSize: 12.5, color: c.muted, lineHeight: 1.55, marginBottom: 10 }}>
+        Settings, chats, downloaded engines and imported models all live in one folder.
+        Point it at another drive - or beside the app - for a portable install.
+      </div>
+      {info && (
+        <div style={{ border: `1px solid ${c.border}`, borderRadius: 10, padding: "10px 12px", marginBottom: 10, background: c.paper }}>
+          <div style={{ fontSize: 11, color: c.faint, marginBottom: 3 }}>Current location</div>
+          <div style={{ fontSize: 12.5, fontFamily: "ui-monospace, Menlo, monospace", wordBreak: "break-all" }}>{info.current}</div>
+          <div style={{ fontSize: 11, color: info.custom ? c.okInk : c.faint, marginTop: 4 }}>
+            {info.custom ? "Custom location (dataDir.json)" : "Default location"}
+          </div>
+        </div>
+      )}
+      {note && <div style={{ fontSize: 12.5, color: c.okInk, background: c.okBg, borderRadius: 8, padding: "7px 10px", marginBottom: 10 }}>{note}</div>}
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+        <button onClick={change} disabled={busy} className="halo-press" style={ghost(c)}>
+          <FolderOpen size={14} /> {busy ? "Moving…" : "Change location"}
+        </button>
+        {info?.custom && (
+          <Confirm title="Reset data location?"
+            description="On next start the app falls back to its default location. Your data stays where it is now."
+            confirmLabel="Reset"
+            destructive={false}
+            onConfirm={reset}>
+            <button disabled={busy} className="halo-press" style={ghost(c)}>
+              <RotateCcw size={14} /> Reset to default
+            </button>
+          </Confirm>
+        )}
+        {pendingRestart && (
+          <button onClick={() => api.relaunch()} className="halo-press" style={primary(c)}>
+            <RefreshCw size={14} /> Restart now
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function Diagnostics({ c, settings, setSettings }) {
   const [view, setView] = useState("usage");
   const [usage, setUsage] = useState(null);
@@ -1603,6 +1679,8 @@ function Diagnostics({ c, settings, setSettings }) {
             Logs and usage data are written to disk on this machine only — nothing is transmitted anywhere. API keys are stripped before writing.
             Use <strong>debug</strong> while reproducing a problem, then set it back to <strong>info</strong>.
           </div>
+
+          <DataLocation c={c} />
 
           <SubHead c={c}>Danger zone</SubHead>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>

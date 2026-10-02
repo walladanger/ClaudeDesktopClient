@@ -7,6 +7,14 @@ contextBridge.exposeInMainWorld("api", {
   },
   paths: () => ipcRenderer.invoke("app:paths"),
   info: () => ipcRenderer.invoke("app:info"),
+  relaunch: () => ipcRenderer.invoke("app:relaunch"),
+
+  dataDir: {
+    get: () => ipcRenderer.invoke("dataDir:get"),
+    pick: () => ipcRenderer.invoke("dataDir:pick"),
+    set: (dir) => ipcRenderer.invoke("dataDir:set", dir),
+    reset: () => ipcRenderer.invoke("dataDir:reset"),
+  },
 
   providers: {
     list: () => ipcRenderer.invoke("providers:list"),

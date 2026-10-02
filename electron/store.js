@@ -32,7 +32,6 @@ const DEFAULTS = {
   autoStartOllama: true,
   ggufFolder: "",
   engines: {},
-  dataDir: "",
 
   // inference providers (see provider-catalog.js)
   providers: [],
