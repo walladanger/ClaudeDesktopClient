@@ -815,17 +815,28 @@ ipcMain.handle("dataDir:set", (_e, dir) => {
   dir = dir.trim();
   const from = app.getPath("userData");
 
-  // Picking the same folder is a no-op, not an error. Compare
-  // case-insensitively (Windows paths are case-insensitive).
-  if (path.resolve(from).toLowerCase() === path.resolve(dir).toLowerCase()) {
+  // Canonicalize both paths before comparing:
+  //  - resolve symlinks/junctions with realpath (lexical resolve misses an
+  //    alias that points inside the other folder), where the path exists;
+  //  - case-fold ONLY on case-insensitive filesystems (Windows, and macOS's
+  //    default APFS). On case-sensitive Linux volumes, /data/Foo and
+  //    /data/foo are distinct and must not be treated as the same folder.
+  const norm = (p) => {
+    let r = p;
+    try { r = fs.realpathSync(r); } catch { /* not on disk yet - keep as-is */ }
+    if (process.platform === "win32" || process.platform === "darwin") r = r.toLowerCase();
+    return r;
+  };
+  const a = norm(from), b = norm(dir);
+
+  // Picking the same folder is a no-op, not an error.
+  if (a === b) {
     return { ok: true, changed: false, dir, restart: false };
   }
   // Copying a folder into itself (or its ancestor) would recurse forever or
-  // clobber the source, so refuse both directions up front. Compare
-  // case-insensitively: Windows paths are case-insensitive, so D:\Data and
-  // D:\data are the same folder.
-  const a = path.resolve(from).toLowerCase(), b = path.resolve(dir).toLowerCase();
-  if (b.startsWith(a + path.sep.toLowerCase()) || a.startsWith(b + path.sep.toLowerCase())) {
+  // clobber the source, so refuse both directions up front.
+  const sep = path.sep.toLowerCase();
+  if (b.startsWith(a + sep) || a.startsWith(b + sep)) {
     return { ok: false, error: "The new location can't be inside - or contain - the current data folder." };
   }
 
