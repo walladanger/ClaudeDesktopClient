@@ -32,12 +32,16 @@ let bootFailure = null;
  * This must run before ANY call to app.getPath("userData"), including the
  * logger's, which is why it sits above everything else.
  * ------------------------------------------------------------------------- */
-// The user's chosen data location, persisted next to the executable. It lives
-// OUTSIDE userData on purpose: settings.json is inside userData, so it cannot
-// hold the answer to "where is userData?" - a chicken-and-egg the exe-adjacent
-// file sidesteps. Read before logger.init() so the very first log line lands
-// in the right place.
-const DATA_DIR_JSON = path.join(path.dirname(process.execPath), "dataDir.json");
+// The user's chosen data location. It lives OUTSIDE userData on purpose:
+// settings.json is inside userData, so it cannot hold the answer to "where is
+// userData?" - a chicken-and-egg this bootstrap file sidesteps. It is stored
+// in a product-specific directory under app.getPath("appData") rather than
+// next to the executable, because the exe directory is read-only on a Linux
+// AppImage and unreliable inside a macOS .app bundle, so persisting the
+// choice (and reset) would fail on packaged builds. app.getPath("appData")
+// is always writable and stays outside the relocated userData. Read before
+// logger.init() so the very first log line lands in the right place.
+const DATA_DIR_JSON = path.join(app.getPath("appData"), "ClaudeDesktopClient", "dataDir.json");
 
 function readDataDirJson() {
   try {
@@ -781,8 +785,9 @@ ipcMain.handle("app:info", () => ({
 
 /* --------------------------- data location ------------------------------ */
 /*
- * Where all app data lives. The choice is persisted in dataDir.json next to
- * the executable (see readDataDirJson above) and applied on the NEXT launch,
+ * Where all app data lives. The choice is persisted in dataDir.json under
+ * app.getPath("appData") (see readDataDirJson above) and applied on the NEXT
+ * launch,
  * because app.setPath("userData", ...) only takes effect before the app is
  * running - by the time the user changes it, every module has already cached
  * the old path. So a change migrates the data, records the choice, and asks
@@ -841,6 +846,7 @@ ipcMain.handle("dataDir:set", (_e, dir) => {
 
     // Commit last - this is the point of no return. If the copy above threw,
     // we never reach here and the app keeps using the old location.
+    fs.mkdirSync(path.dirname(DATA_DIR_JSON), { recursive: true });
     fs.writeFileSync(DATA_DIR_JSON, JSON.stringify({ dataDir: dir, setAt: new Date().toISOString() }, null, 2));
     log.info("dataDir.changed", { from, to: dir });
     return { ok: true, changed: true, dir, restart: true };
