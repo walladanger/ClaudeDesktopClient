@@ -43,19 +43,46 @@ let bootFailure = null;
 // logger.init() so the very first log line lands in the right place.
 const DATA_DIR_JSON = path.join(app.getPath("appData"), "ClaudeDesktopClient", "dataDir.json");
 
-function readDataDirJson() {
+function readDataDirConfig() {
   try {
     const parsed = JSON.parse(fs.readFileSync(DATA_DIR_JSON, "utf8"));
     if (typeof parsed.dataDir === "string" && parsed.dataDir.trim()) {
-      return parsed.dataDir.trim();
+      return {
+        dataDir: parsed.dataDir.trim(),
+        migrateFrom: typeof parsed.migrateFrom === "string" ? parsed.migrateFrom : null,
+        setAt: typeof parsed.setAt === "string" ? parsed.setAt : null,
+      };
     }
   } catch { /* no dataDir.json yet, or unreadable - fall through to the default */ }
   return null;
 }
 
+// Atomic write: write to a temp file in the same directory, then rename over
+// the target. A crash mid-write leaves either the old file or the new one,
+// never a truncated dataDir.json that would break the next launch.
+function writeDataDirJson(obj) {
+  const tmp = DATA_DIR_JSON + ".tmp";
+  fs.writeFileSync(tmp, JSON.stringify(obj, null, 2));
+  fs.renameSync(tmp, DATA_DIR_JSON);
+}
+
+// Canonicalize a path for cross-platform comparison:
+//  - resolve symlinks/junctions with realpath (lexical resolve misses an
+//    alias that points inside the other folder), where the path exists;
+//  - case-fold ONLY on case-insensitive filesystems (Windows, and macOS's
+//    default APFS). On case-sensitive Linux volumes, /data/Foo and
+//    /data/foo are distinct and must not be treated as the same folder.
+function normPath(p) {
+  let r = p;
+  try { r = fs.realpathSync(r); } catch { /* not on disk yet - keep as-is */ }
+  if (process.platform === "win32" || process.platform === "darwin") r = r.toLowerCase();
+  return r;
+}
+
 // Precedence: the user's explicit choice, then the env override, then the
 // owner default. Whichever wins is what userData is relocated to below.
-const USER_DATA_DIR = readDataDirJson()
+const _cfg = readDataDirConfig();
+const USER_DATA_DIR = (_cfg && _cfg.dataDir)
   || process.env.CDC_USER_DATA
   || "D:\\CODING PROJECTS\\ClaudeDesktopClient\\ClaudeDesktopClient-userdata";
 
@@ -65,8 +92,12 @@ try {
   fs.mkdirSync(USER_DATA_DIR, { recursive: true });
   // mkdir succeeding does not prove the location is writable on a removable
   // or network drive, so prove it before committing the app to living there.
-  const probe = path.join(USER_DATA_DIR, ".write-test");
-  fs.writeFileSync(probe, "");
+  // Use a uniquely-named probe created with the exclusive flag (O_CREAT|O_EXCL)
+  // so it can never truncate or delete a pre-existing file.
+  const probe = path.join(USER_DATA_DIR, ".write-test-" + require("crypto").randomUUID());
+  const fd = fs.openSync(probe, "wx");
+  fs.writeSync(fd, "probe");
+  fs.closeSync(fd);
   fs.unlinkSync(probe);
   app.setPath("userData", USER_DATA_DIR);
   userDataRelocation = { from: previous, to: USER_DATA_DIR };
@@ -117,6 +148,45 @@ function migrateUserData() {
 
 const migration = migrateUserData();
 
+/* ---------------------------------------------------------------------------
+ * Deferred data migration.
+ *
+ * When the user picks a new data location, dataDir:set records the choice and
+ * the source to migrate from (migrateFrom) but does NOT copy - a live copy
+ * would block the UI, be slow for large data, and risk a half-finished move if
+ * the app is closed mid-copy. The copy happens here, on the next launch,
+ * before the UI, so the app is fully migrated by the time the user sees it.
+ *
+ * Copy, never move, never clobber: anything already in the new location wins,
+ * and the original stays intact until this succeeds. If the copy fails,
+ * migrateFrom is left set so the next launch retries - nothing is lost.
+ * ------------------------------------------------------------------------- */
+function migrateDataDir() {
+  const cfg = readDataDirConfig();
+  if (!cfg || !cfg.migrateFrom) return null;
+  const from = cfg.migrateFrom;
+  const to = app.getPath("userData");
+  if (normPath(from) === normPath(to)) {
+    // Already in the right place - just clear the pending migration.
+    writeDataDirJson({ dataDir: cfg.dataDir, setAt: cfg.setAt });
+    return null;
+  }
+  try {
+    if (fs.existsSync(from)) {
+      fs.cpSync(from, to, { recursive: true, force: false, errorOnExist: false });
+    }
+    // The copy succeeded - clear the pending migration so it runs only once.
+    writeDataDirJson({ dataDir: cfg.dataDir, setAt: cfg.setAt });
+    return { from, to };
+  } catch (e) {
+    // Keep migrateFrom set so the next launch retries. The original data is
+    // still intact in `from`, so nothing is lost.
+    return { from, to, error: e.message };
+  }
+}
+
+const dataDirMigration = migrateDataDir();
+
 /**
  * The log directory has to be known before the first log line, which is before
  * store.js is loaded. So settings.json is read directly here rather than
@@ -163,6 +233,11 @@ else if (userDataRelocation) log.info("userData.relocated", userDataRelocation);
 if (migration) {
   if (migration.error) log.error("userData.migrationFailed", migration);
   else log.info("userData.migrated", migration);
+}
+
+if (dataDirMigration) {
+  if (dataDirMigration.error) log.error("dataDir.migrationFailed", dataDirMigration);
+  else log.info("dataDir.migrated", dataDirMigration);
 }
 
 log.info("boot.begin", {
@@ -794,11 +869,16 @@ ipcMain.handle("app:info", () => ({
  * for a restart.
  */
 
-ipcMain.handle("dataDir:get", () => ({
-  current: app.getPath("userData"),
-  custom: readDataDirJson(),
-  jsonPath: DATA_DIR_JSON,
-}));
+ipcMain.handle("dataDir:get", () => {
+  const cfg = readDataDirConfig();
+  return {
+    current: app.getPath("userData"),
+    custom: cfg ? cfg.dataDir : null,
+    pendingMigration: cfg ? cfg.migrateFrom : null,
+    relocationError: userDataRelocation && userDataRelocation.error ? userDataRelocation.error : null,
+    jsonPath: DATA_DIR_JSON,
+  };
+});
 
 ipcMain.handle("dataDir:pick", async () => {
   const res = await dialog.showOpenDialog(win, {
@@ -815,19 +895,11 @@ ipcMain.handle("dataDir:set", (_e, dir) => {
   dir = dir.trim();
   const from = app.getPath("userData");
 
-  // Canonicalize both paths before comparing:
-  //  - resolve symlinks/junctions with realpath (lexical resolve misses an
-  //    alias that points inside the other folder), where the path exists;
-  //  - case-fold ONLY on case-insensitive filesystems (Windows, and macOS's
-  //    default APFS). On case-sensitive Linux volumes, /data/Foo and
-  //    /data/foo are distinct and must not be treated as the same folder.
-  const norm = (p) => {
-    let r = p;
-    try { r = fs.realpathSync(r); } catch { /* not on disk yet - keep as-is */ }
-    if (process.platform === "win32" || process.platform === "darwin") r = r.toLowerCase();
-    return r;
-  };
-  const a = norm(from), b = norm(dir);
+  // Canonicalize both paths before comparing (see normPath above): resolve
+  // symlinks/junctions where the path exists, and case-fold only on
+  // case-insensitive filesystems so /data/Foo and /data/foo stay distinct on
+  // a case-sensitive Linux volume.
+  const a = normPath(from), b = normPath(dir);
 
   // Picking the same folder is a no-op, not an error.
   if (a === b) {
@@ -852,18 +924,14 @@ ipcMain.handle("dataDir:set", (_e, dir) => {
     fs.closeSync(fd);
     fs.unlinkSync(probe);
 
-    // Copy, never move, and never clobber: anything already in the new
-    // location wins, so a wrong choice can't destroy data. The original stays
-    // intact until the user confirms the new location works.
-    if (fs.existsSync(from)) {
-      fs.cpSync(from, dir, { recursive: true, force: false, errorOnExist: false });
-    }
-
-    // Commit last - this is the point of no return. If the copy above threw,
-    // we never reach here and the app keeps using the old location.
+    // Record the choice and the source to migrate from, but do NOT copy now.
+    // A live copy here would block the UI, be slow for large data, and risk a
+    // half-finished copy if the app is closed mid-move. Instead the copy is
+    // deferred to the next launch (see migrateDataDir below), where it runs
+    // before the UI and the original stays intact until it succeeds.
     fs.mkdirSync(path.dirname(DATA_DIR_JSON), { recursive: true });
-    fs.writeFileSync(DATA_DIR_JSON, JSON.stringify({ dataDir: dir, setAt: new Date().toISOString() }, null, 2));
-    log.info("dataDir.changed", { from, to: dir });
+    writeDataDirJson({ dataDir: dir, migrateFrom: from, setAt: new Date().toISOString() });
+    log.info("dataDir.changed", { from, to: dir, deferred: true });
     return { ok: true, changed: true, dir, restart: true };
   } catch (e) {
     log.error("dataDir.setFailed", { from, to: dir, error: e.message });
