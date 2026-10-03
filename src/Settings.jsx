@@ -1449,7 +1449,13 @@ function DataLocation({ c }) {
   const [pendingRestart, setPendingRestart] = useState(false);
 
   const load = useCallback(async () => {
-    try { setInfo(await api.dataDir.get()); } catch { /* main process not ready yet */ }
+    try {
+      const res = await api.dataDir.get();
+      setInfo(res);
+      // A pending migration (data not yet copied) or a failed relocation both
+      // need a restart to take effect - surface the "Restart now" button.
+      setPendingRestart(Boolean(res.pendingMigration || res.relocationError));
+    } catch { /* main process not ready yet */ }
   }, []);
   useEffect(() => { load(); }, [load]);
 
@@ -1461,8 +1467,8 @@ function DataLocation({ c }) {
     setBusy(true);
     const res = await api.dataDir.set(picked.dir);
     setBusy(false);
-    if (!res.ok) { flash(`Couldn't move data: ${res.error}`); return; }
-    if (res.changed) { setPendingRestart(true); flash("Data moved. Restart to use the new location."); load(); }
+    if (!res.ok) { flash(`Couldn't set the new location: ${res.error}`); return; }
+    if (res.changed) { setPendingRestart(true); flash("Restart to move your data to the new location."); load(); }
     else flash("That's already the current location.");
   };
 
@@ -1495,7 +1501,7 @@ function DataLocation({ c }) {
       {note && <div style={{ fontSize: 12.5, color: c.okInk, background: c.okBg, borderRadius: 8, padding: "7px 10px", marginBottom: 10 }}>{note}</div>}
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         <button onClick={change} disabled={busy} className="halo-press" style={ghost(c)}>
-          <FolderOpen size={14} /> {busy ? "Moving…" : "Change location"}
+          <FolderOpen size={14} /> {busy ? "Choosing…" : "Change location"}
         </button>
         {info?.custom && (
           <Confirm title="Reset data location?"
