@@ -22,6 +22,6 @@ export interface Board<T extends BoardItem = BoardItem> { base: string | null; c
 
 export function buildBoard<T extends BoardItem>(input: { items: T[]; work?: WorkInfo }): Board<T>;
 /** Patch to append when an item is dropped on a column. */
-export function moveTo(column: Pick<BoardColumn, "kind" | "branch">): { status: string; branch?: string | null };
+export function moveTo(column: Pick<BoardColumn, "kind" | "branch">): { status: "open" | "plan" | "doing" | "done"; branch?: string | null };
 export function finishable(board: Board): string[];
 export function columnOf<T extends BoardItem>(board: Board<T>, id: string): BoardColumn<T> | null;

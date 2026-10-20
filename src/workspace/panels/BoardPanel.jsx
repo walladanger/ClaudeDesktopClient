@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Bug, Lightbulb, StickyNote, Camera, GitBranch, Plus, RefreshCw, CheckCheck, ArrowUp, FileText, ArrowLeft, Pencil, History, GitCommitHorizontal } from "lucide-react";
+import { Bug, Lightbulb, StickyNote, Camera, GitBranch, Plus, RefreshCw, CheckCheck, ArrowUp, FileText, ArrowLeft, Play, Pencil, History, GitCommitHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "@/components/ui/sonner";
@@ -7,6 +7,14 @@ import { createRunnerSource } from "../../shared/gitCore.js";
 import { buildBoard, moveTo, finishable } from "../../shared/boardCore.js";
 
 const api = window.api;
+/** Press Start on a card on a branch: tells the agent harness to begin, handing it the plan document as its brief. */
+export const START_EVENT = "cdc:start-coding";
+function startCoding(note) {
+  if (!note.branch) return;
+  const detail = { id: note.id, text: note.text, branch: note.branch, plan: note.plan || "", handled: false };
+  window.dispatchEvent(new CustomEvent(START_EVENT, { detail }));
+  if (!detail.handled) toast.info(`Start pressed for ${note.branch}. The agent harness is not connected yet, so nothing was started.`);
+}
 const KIND = { bug: Bug, idea: Lightbulb, note: StickyNote };
 
 /** The annotate layer (mounted per window in main.jsx) listens for this. */
@@ -74,6 +82,7 @@ function CardDetail({ note, source, work, onClose }) {
         <Badge variant={note.kind === "bug" ? "destructive" : "secondary"}>{note.kind}</Badge>
         <Badge variant="outline">{note.status === "doing" ? `doing${note.branch ? ` · ${note.branch}` : ""}` : note.status}</Badge>
         <span className="ml-auto tabular-nums text-muted-foreground">{note.createdAt.slice(0, 16).replace("T", " ")}</span>
+        {note.status === "doing" && note.branch && <Button size="sm" onClick={() => startCoding(note)}><Play className="size-3.5" /> Start coding</Button>}
       </div>
       <div className="min-h-0 flex-1 space-y-4 overflow-auto p-3">
         <div>
@@ -162,10 +171,15 @@ function Card({ note, columns, current, onMove, dragging, setDragging, onOpen })
         <FileText className={`size-3 ${note.plan ? "text-primary" : ""}`} />
         {note.plan ? <span className="truncate">{(note.plan.split("\n").find((l) => l.trim() && !l.startsWith("#")) || "Plan").replace(/^\s*[-*]\s+(\[[ xX]\]\s*)?/, "")}</span> : <span>no plan</span>}
       </div>
-      <select aria-label="Move to" value={current} onChange={(e) => onMove(note, e.target.value)} onClick={(e) => e.stopPropagation()}
-        className="mt-1.5 h-6 w-full rounded border border-input bg-background px-1 text-[11px] text-muted-foreground">
-        {columns.map((c) => <option key={c.id} value={c.id}>{c.kind === "branch" ? `In progress · ${c.title}` : c.title}</option>)}
-      </select>
+      <div className="mt-1.5 flex gap-1" onClick={(e) => e.stopPropagation()}>
+        <select aria-label="Move to" value={current} onChange={(e) => onMove(note, e.target.value)}
+          className="h-6 min-w-0 flex-1 rounded border border-input bg-background px-1 text-[11px] text-muted-foreground">
+          {columns.map((c) => <option key={c.id} value={c.id}>{c.kind === "branch" ? `In progress · ${c.title}` : c.title}</option>)}
+        </select>
+        {note.status === "doing" && note.branch && (
+          <Button size="sm" variant="outline" className="h-6 px-1.5 text-[11px]" onClick={() => startCoding(note)}><Play className="size-3" /> Start</Button>
+        )}
+      </div>
     </div>
   );
 }
