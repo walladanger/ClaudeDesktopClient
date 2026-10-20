@@ -293,8 +293,9 @@ const bench = need("./bench");
 const office = need("./office");
 const providerCatalog = need("./provider-catalog");
 const notes = need("./notes");
+const gitrun = need("./gitrun");
 
-log.info("boot.modulesReady", { count: 14 });
+log.info("boot.modulesReady", { count: 15 });
 
 // Panels load from their own origin so they can never touch the renderer's
 // context. Registered before app-ready, as Electron requires.
@@ -333,6 +334,8 @@ function initObservability() {
   panels.init(app.getPath("userData"));
   notes.setLogger(logger.scoped("notes"));
   notes.init(app.getPath("userData"));
+  gitrun.setLogger(logger.scoped("git"));
+  gitrun.init(app.getPath("userData"), app.getAppPath()).catch(() => {});
   // Every window (main + pop-outs) hears about note changes, so a panel popped
   // out to its own window stays live.
   notes.subscribe((rec) => {
@@ -1738,6 +1741,18 @@ ipcMain.handle("notes:export", (_e, format) => {
 });
 
 ipcMain.handle("notes:openFolder", () => shell.openPath(notes.dir()));
+
+/* ------------------------------- git ------------------------------------ */
+/** Read-only git for the Git panel; parsing lives in src/shared/gitCore.js. */
+ipcMain.handle("git:run", (_e, args) => gitrun.run(args));
+ipcMain.handle("git:getRepo", () => gitrun.getRepo());
+ipcMain.handle("git:setRepo", (_e, dir) => gitrun.setRepo(String(dir || "")));
+ipcMain.handle("git:pickRepo", async (e) => {
+  const w = BrowserWindow.fromWebContents(e.sender) || win;
+  const res = await dialog.showOpenDialog(w, { title: "Choose a git repository", properties: ["openDirectory"] });
+  if (res.canceled || !res.filePaths[0]) return { ok: false, canceled: true };
+  return gitrun.setRepo(res.filePaths[0]);
+});
 
 /* ------------------------------ files --------------------------------- */
 

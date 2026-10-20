@@ -11,6 +11,7 @@ import { ResizablePanelGroup, ResizablePanel, ResizableHandle } from "@/componen
 import { useDefaultLayout } from "react-resizable-panels";
 import { UsagePanel, LogsPanel, ModelsPanel, PluginsPanel, HealthPanel, PerfPanel, BenchPanel } from "./workspace/panels/builtin.jsx";
 import { NotesPanel } from "./workspace/panels/NotesPanel.jsx";
+import { GitPanel } from "./workspace/panels/GitPanel.jsx";
 
 const api = window.api;
 
@@ -130,6 +131,7 @@ export const SURFACES = {
   perf: { id: "perf", label: "Performance", group: "Panels", component: PerfPanel },
   bench: { id: "bench", label: "Benchmarks", group: "Panels", component: BenchPanel },
   notes: { id: "notes", label: "Notes", group: "Panels", component: NotesPanel },
+  git: { id: "git", label: "Git", group: "Panels", component: GitPanel },
   empty: { id: "empty", label: "Empty", group: "Other" },
 };
 
