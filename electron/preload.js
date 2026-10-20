@@ -236,6 +236,24 @@ contextBridge.exposeInMainWorld("api", {
     openScreenshots: () => ipcRenderer.invoke("debug:openScreenshots"),
   },
 
+  // Production / fine-tuning notes (append-only store in the main process).
+  notes: {
+    list: (opts) => ipcRenderer.invoke("notes:list", opts),
+    shot: (file) => ipcRenderer.invoke("notes:shot", file),
+    add: (payload) => ipcRenderer.invoke("notes:add", payload),
+    update: (id, patch) => ipcRenderer.invoke("notes:update", id, patch),
+    remove: (id) => ipcRenderer.invoke("notes:remove", id),
+    restore: (id) => ipcRenderer.invoke("notes:restore", id),
+    capture: (rect) => ipcRenderer.invoke("notes:capture", rect),
+    export: (format) => ipcRenderer.invoke("notes:export", format),
+    openFolder: () => ipcRenderer.invoke("notes:openFolder"),
+    onChanged: (cb) => {
+      const h = (_e, d) => cb(d);
+      ipcRenderer.on("notes:changed", h);
+      return () => ipcRenderer.removeListener("notes:changed", h);
+    },
+  },
+
   files: {
     pick: () => ipcRenderer.invoke("files:pick"),
   },

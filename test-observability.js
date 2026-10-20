@@ -67,12 +67,13 @@ check("includes system info", b.system.platform === process.platform && b.app.no
 check("includes usage summary", b.usage.total === 3);
 check("includes recent logs", b.logs.recent.length >= 2);
 
-console.log("\n6) Retention pruning");
+console.log("\n6) Retention (archive, never delete)");
 const old = path.join(tmp, "logs", "app-2020-01-01.jsonl");
 fs.writeFileSync(old, '{"ts":"2020-01-01"}\n');
 fs.utimesSync(old, new Date("2020-01-01"), new Date("2020-01-01"));
 logger.prune();
-check("deletes logs past retention", !fs.existsSync(old));
+check("moves logs past retention out of the live folder", !fs.existsSync(old));
+check("...into archive/, intact", fs.readFileSync(path.join(tmp, "logs", "archive", "app-2020-01-01.jsonl"), "utf8").includes("2020-01-01"));
 
 console.log(`\n${fail === 0 ? "ALL GREEN" : "FAILURES"} — ${pass} passed, ${fail} failed\n`);
 fs.rmSync(tmp, { recursive: true, force: true });

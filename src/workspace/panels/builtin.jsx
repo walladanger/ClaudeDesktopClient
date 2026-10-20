@@ -8,6 +8,7 @@ import UsageCharts from "../../UsageCharts.jsx";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/sonner";
+import { NotesPanel } from "./NotesPanel.jsx";
 
 const api = window.api;
 
@@ -151,6 +152,7 @@ export const BUILTIN_PANELS = [
   // here, so it could not be docked in the workspace grid. It can now.
   { id: "builtin:perf", name: "Performance", component: PerfPanel, defaultSize: { w: 4, h: 8 } },
   { id: "builtin:bench", name: "Benchmarks", component: BenchPanel, defaultSize: { w: 8, h: 9 } },
+  { id: "builtin:notes", name: "Notes", component: NotesPanel, defaultSize: { w: 5, h: 8 } },
 ];
 
 /**

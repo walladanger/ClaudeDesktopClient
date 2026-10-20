@@ -80,9 +80,12 @@ function init({ userDataPath, level = "info", retention = 14, appVersion = "", l
     fs.mkdirSync(dir, { recursive: true });
     prune();
 
-    // A plain-text mirror of this session only. Overwritten each launch so
-    // "send me your log" is one small, readable file rather than a haystack.
+    // A plain-text mirror of this session only, so "send me your log" is one
+    // small, readable file rather than a haystack. The PREVIOUS session's copy
+    // is moved into sessions/ before this one starts - logs are only ever
+    // added to, never replaced or deleted.
     plainFile = path.join(dir, "session-latest.log");
+    archivePreviousSession(plainFile);
     fs.writeFileSync(plainFile,
       `ClaudeDesktopClient v${appVersion || "?"} — session log\nstarted ${new Date().toISOString()}\n` +
       `${"=".repeat(60)}\n`);
@@ -142,13 +145,43 @@ function rotateIfNeeded(file) {
   } catch { /* file may not exist yet */ }
 }
 
+/**
+ * Logs are append-only: nothing here ever deletes a log file. "Retention" now
+ * means "move out of the live folder into archive/", so the viewer and
+ * tail() stay fast while the full history is still on disk.
+ */
+function moveInto(subdir, file) {
+  const destDir = path.join(dir, subdir);
+  fs.mkdirSync(destDir, { recursive: true });
+  let dest = path.join(destDir, path.basename(file));
+  if (fs.existsSync(dest)) {
+    // Never overwrite something already archived.
+    dest = path.join(destDir, `${Date.now()}-${path.basename(file)}`);
+  }
+  fs.renameSync(file, dest);
+}
+
+function archivePreviousSession(file) {
+  try {
+    const st = fs.statSync(file);
+    if (!st.size) return;
+    const stamp = st.mtime.toISOString().replace(/[:.]/g, "-");
+    const dest = path.join(dir, "sessions");
+    fs.mkdirSync(dest, { recursive: true });
+    let target = path.join(dest, `session-${stamp}.log`);
+    if (fs.existsSync(target)) target = path.join(dest, `session-${stamp}-${Date.now()}.log`);
+    fs.renameSync(file, target);
+  } catch { /* first launch: nothing to archive */ }
+}
+
 function prune() {
-  if (!dir) return;
+  if (!dir || !(retentionDays > 0)) return;
   const cutoff = Date.now() - retentionDays * 86400000;
   try {
     for (const f of fs.readdirSync(dir)) {
       const p = path.join(dir, f);
-      if (fs.statSync(p).mtimeMs < cutoff) fs.unlinkSync(p);
+      const st = fs.statSync(p);
+      if (st.isFile() && f !== "session-latest.log" && st.mtimeMs < cutoff) moveInto("archive", p);
     }
   } catch { /* best effort */ }
 }
@@ -250,10 +283,18 @@ function stats() {
   } catch { return { files: 0, bytes: 0 }; }
 }
 
+/**
+ * "Clear" empties the live log folder, but the files are moved to
+ * archive/cleared-<time>/ rather than deleted.
+ */
 function clear() {
   if (!dir) return;
   try {
-    for (const f of fs.readdirSync(dir)) fs.unlinkSync(path.join(dir, f));
+    const batch = `archive/cleared-${new Date().toISOString().replace(/[:.]/g, "-")}`;
+    for (const f of fs.readdirSync(dir)) {
+      const p = path.join(dir, f);
+      if (fs.statSync(p).isFile() && p !== plainFile) moveInto(batch, p);
+    }
   } catch { /* ignore */ }
 }
 

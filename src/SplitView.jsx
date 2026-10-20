@@ -10,6 +10,7 @@ import {
 import { ResizablePanelGroup, ResizablePanel, ResizableHandle } from "@/components/ui/resizable";
 import { useDefaultLayout } from "react-resizable-panels";
 import { UsagePanel, LogsPanel, ModelsPanel, PluginsPanel, HealthPanel, PerfPanel, BenchPanel } from "./workspace/panels/builtin.jsx";
+import { NotesPanel } from "./workspace/panels/NotesPanel.jsx";
 
 const api = window.api;
 
@@ -128,6 +129,7 @@ export const SURFACES = {
   health: { id: "health", label: "Health", group: "Panels", component: HealthPanel },
   perf: { id: "perf", label: "Performance", group: "Panels", component: PerfPanel },
   bench: { id: "bench", label: "Benchmarks", group: "Panels", component: BenchPanel },
+  notes: { id: "notes", label: "Notes", group: "Panels", component: NotesPanel },
   empty: { id: "empty", label: "Empty", group: "Other" },
 };
 
