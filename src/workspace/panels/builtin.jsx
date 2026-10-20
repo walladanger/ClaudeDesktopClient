@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/sonner";
 import { NotesPanel } from "./NotesPanel.jsx";
 import { GitPanel } from "./GitPanel.jsx";
+import { BoardPanel } from "./BoardPanel.jsx";
 
 const api = window.api;
 
@@ -155,6 +156,7 @@ export const BUILTIN_PANELS = [
   { id: "builtin:bench", name: "Benchmarks", component: BenchPanel, defaultSize: { w: 8, h: 9 } },
   { id: "builtin:notes", name: "Notes", component: NotesPanel, defaultSize: { w: 5, h: 8 } },
   { id: "builtin:git", name: "Git", component: GitPanel, defaultSize: { w: 5, h: 8 } },
+  { id: "builtin:board", name: "Board", component: BoardPanel, defaultSize: { w: 9, h: 8 } },
 ];
 
 /**

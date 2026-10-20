@@ -24,7 +24,7 @@ let root = null;
 let listener = null;
 
 const KINDS = ["bug", "idea", "note"];
-const STATUSES = ["open", "done"];
+const STATUSES = ["open", "doing", "done"];
 
 function init(userDataPath) {
   root = path.join(userDataPath, "notes");
@@ -88,11 +88,13 @@ function add(n = {}) {
   return fold([rec])[0];
 }
 
-/** Edit text/kind/status. Appends an event; the earlier state stays in the file. */
+/** Edit text/kind/status/branch. Appends an event; the earlier state stays in the file. */
 function update(id, patch = {}) {
   const clean = {};
   if (typeof patch.text === "string") clean.text = patch.text.slice(0, 20000);
   if (KINDS.includes(patch.kind)) clean.kind = patch.kind;
+  // Which working branch the note is being done on (null = none). Set when a card is dragged onto a branch column.
+  if (patch.branch === null || typeof patch.branch === "string") clean.branch = patch.branch ? patch.branch.slice(0, 200) : null;
   if (STATUSES.includes(patch.status)) clean.status = patch.status;
   if (!Object.keys(clean).length) return null;
   append({ op: "update", id, patch: clean });
@@ -131,7 +133,7 @@ function fold(events) {
     if (e.op === "add") {
       byId.set(e.id, {
         id: e.id, kind: e.kind, text: e.text, target: e.target, context: e.context,
-        shot: e.shot, status: "open", deleted: false, createdAt: e.ts, updatedAt: e.ts, revisions: 0,
+        shot: e.shot, status: "open", branch: null, deleted: false, createdAt: e.ts, updatedAt: e.ts, revisions: 0,
       });
     } else {
       const n = byId.get(e.id);
@@ -185,19 +187,19 @@ function whereLine(n) {
  */
 function exportMarkdown({ includeDone = true } = {}) {
   const all = list({}).slice().reverse(); // oldest first reads like a backlog
-  const rows = all.filter((n) => includeDone || n.status === "open");
+  const rows = all.filter((n) => includeDone || n.status !== "done");
   const lines = [
     "# Production list",
     "",
     `Generated ${new Date().toISOString()} - ${rows.filter((n) => n.status === "open").length} open, ` +
-      `${rows.filter((n) => n.status === "done").length} done`,
+      `${rows.filter((n) => n.status === "doing").length} doing, ${rows.filter((n) => n.status === "done").length} done`,
     "",
   ];
   const section = (title, items) => {
     if (!items.length) return;
     lines.push(`## ${title}`, "");
     for (const n of items) {
-      const box = n.status === "done" ? "[x]" : "[ ]";
+      const box = n.status === "done" ? "[x]" : n.status === "doing" ? "[~]" : "[ ]";
       const first = (n.text || "(no text)").split("\n")[0];
       lines.push(`- ${box} **${n.kind}** ${first}  _(${n.id}, ${n.createdAt.slice(0, 16).replace("T", " ")})_`);
       const rest = (n.text || "").split("\n").slice(1).filter(Boolean);
@@ -205,11 +207,13 @@ function exportMarkdown({ includeDone = true } = {}) {
       const where = whereLine(n);
       if (where) lines.push(`  - where: ${where}`);
       if (n.target?.window && n.target.window !== "main") lines.push(`  - window: ${n.target.window}`);
+      if (n.branch) lines.push(`  - branch: ${n.branch}`);
       if (n.shot) lines.push(`  - screenshot: ![](../shots/${n.shot})`);
     }
     lines.push("");
   };
   section("Open", rows.filter((n) => n.status === "open"));
+  section("Doing", rows.filter((n) => n.status === "doing"));
   section("Done", rows.filter((n) => n.status === "done"));
   const file = path.join(root, "exports", `production-list-${stamp()}.md`);
   fs.writeFileSync(file, lines.join("\n"));
