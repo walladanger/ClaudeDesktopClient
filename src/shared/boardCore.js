@@ -1,11 +1,11 @@
 // board-core: host-neutral kanban logic for production items.
 //
-// Columns:  Open | (Doing) | one "in progress" column per working branch | Done
+// Columns:  Open | Plan | (Doing) | one "in progress" column per working branch | Done
 // A working branch is a local git branch with commits not yet in the base branch (see gitCore workBranches).
 // With three branches - main plus two being worked on - the board has two in-progress columns.
 //
 // Pure functions, no dependencies, no UI and no storage: a host hands in its items (anything with
-// { id, status: "open" | "doing" | "done", branch?: string | null }) and the git branch info, draws the columns,
+// { id, status: "open" | "plan" | "doing" | "done", branch?: string | null }) and the git branch info, draws the columns,
 // and writes back the patch that move() returns. Used identically by ClaudeDesktopClient (Notes) and
 // layers-gui-creator-and-editor (production tasks).
 
@@ -18,7 +18,10 @@ export function buildBoard({ items, work }) {
   const byName = new Map(branches.map((b) => [b.name, b]));
   const doingOn = new Set(items.filter((i) => i.status === "doing" && i.branch).map((i) => i.branch));
 
-  const columns = [{ id: "open", kind: "open", title: "Open", items: [] }];
+  // Open = identified (a bug or idea, no fix worked out yet). Plan = the fix is being planned; the card carries the plan document.
+  const open = { id: "open", kind: "open", title: "Open", items: [] };
+  const plan = { id: "plan", kind: "plan", title: "Plan", items: [] };
+  const columns = [open, plan];
   const generic = { id: "doing", kind: "doing", title: "Doing", items: [] };
 
   // Branch columns: every branch with work ahead of base, plus any branch that still has cards on it.
@@ -40,7 +43,8 @@ export function buildBoard({ items, work }) {
     else if (item.status === "doing") {
       const col = item.branch && colById.get("branch:" + item.branch);
       (col || generic).items.push(item);
-    } else columns[0].items.push(item);
+    } else if (item.status === "plan") plan.items.push(item);
+    else open.items.push(item);
   }
 
   // The plain Doing column is always there for a main-only workflow, and otherwise only when something is in it.
@@ -53,6 +57,7 @@ export function buildBoard({ items, work }) {
 export function moveTo(column) {
   switch (column.kind) {
     case "open": return { status: "open", branch: null };
+    case "plan": return { status: "plan", branch: null };
     case "doing": return { status: "doing", branch: null };
     case "branch": return { status: "doing", branch: column.branch };
     case "done": return { status: "done" }; // keeps the branch it was done on

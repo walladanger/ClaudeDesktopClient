@@ -250,6 +250,7 @@ contextBridge.exposeInMainWorld("api", {
     shot: (file) => ipcRenderer.invoke("notes:shot", file),
     add: (payload) => ipcRenderer.invoke("notes:add", payload),
     update: (id, patch) => ipcRenderer.invoke("notes:update", id, patch),
+    history: (id) => ipcRenderer.invoke("notes:history", id),
     remove: (id) => ipcRenderer.invoke("notes:remove", id),
     restore: (id) => ipcRenderer.invoke("notes:restore", id),
     capture: (rect) => ipcRenderer.invoke("notes:capture", rect),

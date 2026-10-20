@@ -3,7 +3,7 @@
 export interface BoardItem { id: string; status: string; branch?: string | null }
 export interface WorkInfo { base: string | null; branches: { name: string; ahead: number; current?: boolean }[] }
 
-export type ColumnKind = "open" | "doing" | "branch" | "done";
+export type ColumnKind = "open" | "plan" | "doing" | "branch" | "done";
 export interface BoardColumn<T extends BoardItem = BoardItem> {
   id: string;
   kind: ColumnKind;

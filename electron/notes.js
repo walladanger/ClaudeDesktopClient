@@ -24,7 +24,7 @@ let root = null;
 let listener = null;
 
 const KINDS = ["bug", "idea", "note"];
-const STATUSES = ["open", "doing", "done"];
+const STATUSES = ["open", "plan", "doing", "done"];
 
 function init(userDataPath) {
   root = path.join(userDataPath, "notes");
@@ -93,6 +93,8 @@ function update(id, patch = {}) {
   const clean = {};
   if (typeof patch.text === "string") clean.text = patch.text.slice(0, 20000);
   if (KINDS.includes(patch.kind)) clean.kind = patch.kind;
+  // The plan: a markdown document. Every save is a new event, so every revision stays in the history.
+  if (typeof patch.plan === "string") clean.plan = patch.plan.slice(0, 100000);
   // Which working branch the note is being done on (null = none). Set when a card is dragged onto a branch column.
   if (patch.branch === null || typeof patch.branch === "string") clean.branch = patch.branch ? patch.branch.slice(0, 200) : null;
   if (STATUSES.includes(patch.status)) clean.status = patch.status;
@@ -133,13 +135,16 @@ function fold(events) {
     if (e.op === "add") {
       byId.set(e.id, {
         id: e.id, kind: e.kind, text: e.text, target: e.target, context: e.context,
-        shot: e.shot, status: "open", branch: null, deleted: false, createdAt: e.ts, updatedAt: e.ts, revisions: 0,
+        shot: e.shot, status: "open", branch: null, plan: "", planRevisions: 0, planUpdatedAt: null, deleted: false, createdAt: e.ts, updatedAt: e.ts, revisions: 0,
       });
     } else {
       const n = byId.get(e.id);
       if (!n) continue;
       n.updatedAt = e.ts;
-      if (e.op === "update") { Object.assign(n, e.patch); n.revisions += 1; }
+      if (e.op === "update") {
+        Object.assign(n, e.patch); n.revisions += 1;
+        if (typeof e.patch.plan === "string") { n.planRevisions += 1; n.planUpdatedAt = e.ts; }
+      }
       else if (e.op === "delete") n.deleted = true;
       else if (e.op === "restore") n.deleted = false;
     }
@@ -153,6 +158,11 @@ function list({ status, kind, includeDeleted = false } = {}) {
     .filter((n) => !status || n.status === status)
     .filter((n) => !kind || n.kind === kind)
     .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1)); // newest first
+}
+
+/** Every event for one note, oldest first - plan revisions are the "plan" patches. Nothing is ever dropped. */
+function history(id) {
+  return readEvents().filter((e) => e.id === id).map((e) => ({ ts: e.ts, op: e.op, patch: e.patch || null }));
 }
 
 function get(id) { return fold(readEvents()).find((n) => n.id === id) || null; }
@@ -191,7 +201,7 @@ function exportMarkdown({ includeDone = true } = {}) {
   const lines = [
     "# Production list",
     "",
-    `Generated ${new Date().toISOString()} - ${rows.filter((n) => n.status === "open").length} open, ` +
+    `Generated ${new Date().toISOString()} - ${rows.filter((n) => n.status === "open").length} open, ${rows.filter((n) => n.status === "plan").length} planning, ` +
       `${rows.filter((n) => n.status === "doing").length} doing, ${rows.filter((n) => n.status === "done").length} done`,
     "",
   ];
@@ -199,7 +209,7 @@ function exportMarkdown({ includeDone = true } = {}) {
     if (!items.length) return;
     lines.push(`## ${title}`, "");
     for (const n of items) {
-      const box = n.status === "done" ? "[x]" : n.status === "doing" ? "[~]" : "[ ]";
+      const box = n.status === "done" ? "[x]" : n.status === "doing" ? "[~]" : n.status === "plan" ? "[p]" : "[ ]";
       const first = (n.text || "(no text)").split("\n")[0];
       lines.push(`- ${box} **${n.kind}** ${first}  _(${n.id}, ${n.createdAt.slice(0, 16).replace("T", " ")})_`);
       const rest = (n.text || "").split("\n").slice(1).filter(Boolean);
@@ -208,11 +218,13 @@ function exportMarkdown({ includeDone = true } = {}) {
       if (where) lines.push(`  - where: ${where}`);
       if (n.target?.window && n.target.window !== "main") lines.push(`  - window: ${n.target.window}`);
       if (n.branch) lines.push(`  - branch: ${n.branch}`);
+      if (n.plan) { lines.push("  - plan:"); for (const l of n.plan.split("\n")) lines.push(`    > ${l}`); }
       if (n.shot) lines.push(`  - screenshot: ![](../shots/${n.shot})`);
     }
     lines.push("");
   };
   section("Open", rows.filter((n) => n.status === "open"));
+  section("Planning", rows.filter((n) => n.status === "plan"));
   section("Doing", rows.filter((n) => n.status === "doing"));
   section("Done", rows.filter((n) => n.status === "done"));
   const file = path.join(root, "exports", `production-list-${stamp()}.md`);
@@ -232,7 +244,7 @@ function exportJson() {
 
 module.exports = {
   init, dir, setLogger, subscribe,
-  add, update, remove, restore, list, get,
+  add, update, remove, restore, list, get, history,
   shotPath, shotDataUrl, exportMarkdown, exportJson,
   KINDS, STATUSES,
 };

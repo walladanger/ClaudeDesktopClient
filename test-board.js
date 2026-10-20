@@ -16,14 +16,14 @@ const check = (n, c, x = "") => c ? (console.log("  PASS  " + n), pass++) : (con
   const work = { base: "main", branches: [{ name: "feat-x", ahead: 3 }, { name: "feat-y", ahead: 1, current: true }, { name: "empty", ahead: 0 }] };
   const b = board.buildBoard({ items, work });
   const ids = b.columns.map((c) => c.id);
-  check("two working branches give two in-progress columns, between Open and Done", ids.join() === "open,doing,branch:feat-y,branch:feat-x,branch:old-gone,done", ids.join());
-  check("current branch first", b.columns[2].branch === "feat-y" && b.columns[2].current);
+  check("two working branches give two in-progress columns, between Open and Done", ids.join() === "open,plan,doing,branch:feat-y,branch:feat-x,branch:old-gone,done", ids.join());
+  check("current branch first", b.columns[3].branch === "feat-y" && b.columns[3].current);
   check("cards land in their column", b.columns.find((c) => c.id === "branch:feat-y").items.map((i) => i.id).join() === "d,e" && b.columns[0].items.length === 2 && b.columns.at(-1).items[0].id === "f");
   check("a branch with nothing ahead and no cards gets no column", !ids.includes("branch:empty"));
   check("card on a deleted branch keeps a (flagged) column - nothing disappears", b.columns.find((c) => c.id === "branch:old-gone").missing === true);
-  check("doing card with no branch goes to the plain Doing column", b.columns[1].items.map((i) => i.id).join() === "h");
+  check("doing card with no branch goes to the plain Doing column", b.columns[2].items.map((i) => i.id).join() === "h");
   const solo = board.buildBoard({ items: [it("a", "open")], work: { base: "main", branches: [] } });
-  check("main-only workflow: Open / Doing / Done", solo.columns.map((c) => c.id).join() === "open,doing,done");
+  check("main-only workflow: Open / Doing / Done", solo.columns.map((c) => c.id).join() === "open,plan,doing,done");
   check("plain Doing column hidden once branches exist and it is empty", board.buildBoard({ items: [it("c", "doing", "feat-x")], work }).columns.every((c) => c.id !== "doing"));
 
   console.log("\n2) moving");
@@ -33,6 +33,10 @@ const check = (n, c, x = "") => c ? (console.log("  PASS  " + n), pass++) : (con
   const idle = board.buildBoard({ items: [it("m", "doing", "merged-b"), it("w", "doing", "feat-x")], work: { base: "main", branches: [{ name: "merged-b", ahead: 0 }, { name: "feat-x", ahead: 2 }] } });
   check("finishable = cards on branches with nothing ahead", board.finishable(idle).join() === "m");
   check("columnOf", board.columnOf(b, "e").id === "branch:feat-y");
+
+  const pb = board.buildBoard({ items: [it("p1", "plan"), it("o1", "open")], work });
+  check("plan cards sit in their own Plan column, between Open and the work", pb.columns[1].id === "plan" && pb.columns[1].items.map((i) => i.id).join() === "p1" && pb.columns[0].items.map((i) => i.id).join() === "o1");
+  check("moving to Plan = status plan, no branch", JSON.stringify(board.moveTo({ kind: "plan" })) === '{"status":"plan","branch":null}');
 
   console.log("\n3) notes store: doing + branch, append-only");
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "cdcboard-"));
@@ -48,6 +52,19 @@ const check = (n, c, x = "") => c ? (console.log("  PASS  " + n), pass++) : (con
   notes.update(n.id, { status: "doing", branch: "feat-x" });
   const md = fs.readFileSync(notes.exportMarkdown().file, "utf8");
   check("production list shows doing items and their branch", /## Doing/.test(md) && /\[~\]/.test(md) && /branch: feat-x/.test(md));
+  console.log("\n3b) plan document: revisions, history, restore, export");
+  const q = notes.add({ kind: "bug", text: "Panel flickers on resize" });
+  check("a plain bug has no plan yet", q.plan === "" && q.planRevisions === 0);
+  check("open -> plan", notes.update(q.id, { status: "plan" }).status === "plan");
+  notes.update(q.id, { plan: "# Plan\n- [ ] debounce resize" });
+  const q2 = notes.update(q.id, { plan: "# Plan\n- [ ] debounce resize\n- [ ] add test" });
+  check("each save is a revision", q2.planRevisions === 2 && /add test/.test(q2.plan));
+  const hist = notes.history(q.id).filter((e) => e.patch && typeof e.patch.plan === "string");
+  check("every plan revision is still in the history", hist.length === 2 && /debounce resize$/.test(hist[0].patch.plan));
+  const q3 = notes.update(q.id, { plan: hist[0].patch.plan });
+  check("restoring an old revision is a new revision", q3.planRevisions === 3 && q3.plan === hist[0].patch.plan && notes.history(q.id).length >= hist.length + 1);
+  const md2 = fs.readFileSync(notes.exportMarkdown().file, "utf8");
+  check("production list has a Planning section with the plan", /## Planning/.test(md2) && /\[p\]/.test(md2) && /> - \[ \] debounce resize/.test(md2));
   fs.rmSync(tmp, { recursive: true, force: true });
 
   console.log("\n4) workBranches on a real repo");
