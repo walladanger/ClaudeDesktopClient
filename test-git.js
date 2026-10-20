@@ -72,6 +72,36 @@ const check = (n, c, x = "") => c ? (console.log("  PASS  " + n), pass++) : (con
   check("numstat binary + brace rename", (() => { const f = core.parseNumstat("-\t-\timg.png\n1\t0\tsrc/{old => new}/a.js\n"); return f[0].binary && f[1].path === "src/new/a.js" && f[1].oldPath === "src/old/a.js"; })());
   check("parseLog tolerates a torn record", core.parseLog("abc\x1fdef").length === 0);
 
+  console.log("\n8) lane graph");
+  const mrepo = fs.mkdtempSync(path.join(os.tmpdir(), "cdcgit-merge-"));
+  const mg = (...a) => execFileSync("git", a, { cwd: mrepo, env: { ...process.env, GIT_AUTHOR_NAME: "Ann", GIT_AUTHOR_EMAIL: "a@x.io", GIT_COMMITTER_NAME: "Ann", GIT_COMMITTER_EMAIL: "a@x.io" } }).toString();
+  const mf = (n, t) => { fs.writeFileSync(path.join(mrepo, n), t); mg("add", "."); mg("commit", "-qm", t); };
+  mg("init", "-q", "-b", "main"); mf("a", "base");
+  mg("checkout", "-q", "-b", "feature"); mf("b", "feat one"); mf("c", "feat two");
+  mg("checkout", "-q", "main"); mf("d", "main work");
+  mg("merge", "-q", "--no-ff", "feature", "-m", "merge feature");
+  mg("checkout", "-q", "-b", "other", "main~1"); mf("e", "other work");
+  await gitrun.setRepo(mrepo);
+  const msrc = core.createRunnerSource((a) => gitrun.run(a));
+  const mlog = await msrc.log({ limit: 50 });
+  const lay = core.layoutGraph(mlog);
+  check("one row per commit", lay.rows.length === mlog.length && mlog.length === 6);
+  const mrow = lay.rows[mlog.findIndex((c) => c.subject === "merge feature")];
+  check("merge commit: two parents, two outgoing lines, drawn as a ring", mrow.merge && mrow.outs.length === 2 && mrow.outs[0].lane !== mrow.outs[1].lane);
+  check("branches use more than one lane", lay.lanes >= 2);
+  check("topological: parents always below children", mlog.every((c, i) => c.parents.every((p) => { const j = mlog.findIndex((x) => x.sha === p); return j < 0 || j > i; })));
+  check("lanes referenced stay inside the width", lay.rows.every((r) => [r.lane, ...r.ins, ...r.through, ...r.outs].every((x) => (x.lane ?? x) < lay.lanes)));
+  const rootRow = lay.rows[mlog.findIndex((c) => c.subject === "base")];
+  check("root commit has no outgoing line", rootRow.outs.length === 0 && rootRow.ins.length >= 1);
+  check("every line that starts is later closed by a commit (no dangling lanes at the root)", (() => {
+    const open = new Set(); for (const r of lay.rows) { for (const t of r.through) if (!open.has(t.lane)) return false; for (const i of r.ins) open.delete(i.lane); for (const o of r.outs) open.add(o.lane); } return open.size === 0;
+  })());
+  const svg = core.renderGraphRow(mrow, lay.lanes);
+  check("row renders to svg with one node", svg.startsWith("<svg") && (svg.match(/<circle/g) || []).length === 1 && svg.includes("</svg>"));
+  check("gutter renders vertical lines", core.renderGraphGutter(lay.rows[0], lay.lanes).includes("<line"));
+  check("linear history is a single lane", core.layoutGraph(log).lanes === 1);
+  fs.rmSync(mrepo, { recursive: true, force: true });
+
   console.log("\n7) GitHub + memory sources behind the same contract");
   const fakeFetch = async (url) => ({ ok: true, status: 200, json: async () => url.includes("/commits/abc")
     ? { sha: "abc1234567", commit: { message: "feat: x\n\nbody", author: { name: "Z", date: "2026-10-01T00:00:00Z" } }, parents: [], files: [{ filename: "f.js", additions: 3, deletions: 1, patch: "@@\n+a" }], stats: { additions: 3, deletions: 1 } }

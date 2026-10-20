@@ -1,13 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   GitCommitHorizontal, GitBranch, RefreshCw, FolderOpen, Search, ChevronRight, ChevronDown, Globe, HardDrive,
-  FileDiff, Copy, ArrowUp, ArrowDown,
+  FileDiff, Copy, ArrowUp, ArrowDown, Waypoints,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "@/components/ui/sonner";
 import {
-  createRunnerSource, createGitHubSource, groupByDay, relativeTime, commitsToMarkdown,
+  createRunnerSource, createGitHubSource, groupByDay, relativeTime, commitsToMarkdown, layoutGraph, renderGraphRow, renderGraphGutter,
 } from "../../shared/gitCore.js";
 
 const api = window.api;
@@ -110,6 +110,7 @@ export function GitPanel() {
   const [err, setErr] = useState(null);
   const [expanded, setExpanded] = useState(null);
   const [more, setMore] = useState(true);
+  const [graphOn, setGraphOn] = useState(() => { try { return localStorage.getItem("cdc.git.graph") !== "0"; } catch { return true; } });
   const headRef = useRef("");
 
   useEffect(() => { api.git.getRepo().then(setRepoPath); }, []);
@@ -172,7 +173,41 @@ export function GitPanel() {
   };
 
   const groups = useMemo(() => groupByDay(commits || []), [commits]);
+  // The branch graph needs an unbroken history, so it is off while a message search narrows the list.
+  const graph = useMemo(() => (graphOn && !search && commits?.length ? layoutGraph(commits) : null), [graphOn, search, commits]);
+  const rowOf = useMemo(() => new Map((graph?.rows || []).map((r) => [r.sha, r])), [graph]);
+  const toggleGraph = () => setGraphOn((v) => { const n = !v; try { localStorage.setItem("cdc.git.graph", n ? "1" : "0"); } catch { /* ignore */ } return n; });
   const dirty = status?.files?.length || 0;
+
+  const renderCommit = (c) => {
+    const isOpen = expanded === c.sha;
+    const row = rowOf.get(c.sha);
+    return (
+      <div key={c.sha} data-commit={c.short} className="border-b border-border/60">
+        <button type="button" onClick={() => setExpanded(isOpen ? null : c.sha)}
+          style={row ? { height: 48 } : undefined}
+          className={`flex w-full gap-1.5 text-left hover:bg-accent/50 ${row ? "items-center overflow-hidden pl-2 pr-2" : "items-start px-2 py-1.5"}`}>
+          {row && <span className="shrink-0" dangerouslySetInnerHTML={{ __html: renderGraphRow(row, graph.lanes) }} />}
+          {!row && (isOpen ? <ChevronDown className="mt-0.5 size-3.5 shrink-0" /> : <ChevronRight className="mt-0.5 size-3.5 shrink-0" />)}
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-1.5">
+              {!row && <GitCommitHorizontal className="size-3.5 shrink-0 text-muted-foreground" />}
+              <span className="min-w-0 flex-1 truncate text-sm">{c.subject}</span>
+              <Refs refs={c.refs} />
+            </div>
+            <div className={`mt-0.5 flex gap-2 text-[11px] text-muted-foreground ${row ? "" : "pl-5"}`}>
+              <span className="font-mono">{c.short}</span><span>{c.author}</span>
+              <span title={c.date}>{row ? c.date.slice(0, 10) : relativeTime(c.date)}</span>
+              {c.parents.length > 1 && <span>merge</span>}
+            </div>
+          </div>
+        </button>
+        {isOpen && (row
+          ? <div className="flex pl-2"><span className="shrink-0 self-stretch" dangerouslySetInnerHTML={{ __html: renderGraphGutter(row, graph.lanes) }} /><div className="min-w-0 flex-1"><CommitDetail source={source} commit={c} /></div></div>
+          : <CommitDetail source={source} commit={c} />)}
+      </div>
+    );
+  };
 
   return (
     <div data-region="Git panel" className="flex h-full min-h-0 flex-col">
@@ -195,6 +230,7 @@ export function GitPanel() {
           </form>
         )}
         <span className="flex-1" />
+        <Button size="icon-sm" variant={graphOn ? "secondary" : "ghost"} onClick={toggleGraph} title="Branch graph" aria-pressed={graphOn}><Waypoints className="size-4" /></Button>
         <Button size="icon-sm" variant="ghost" onClick={copyChangelog} title="Copy shown commits as markdown"><Copy className="size-4" /></Button>
         <Button size="icon-sm" variant="ghost" onClick={() => load()} title="Refresh"><RefreshCw className="size-4" /></Button>
       </div>
@@ -233,32 +269,10 @@ export function GitPanel() {
         {err && <div className="p-3 text-xs text-red-500">{err}</div>}
         {source && commits === null && !err && <div className="p-3 text-xs text-muted-foreground">Loading…</div>}
         {commits && !commits.length && !err && <div className="p-4 text-center text-xs text-muted-foreground">No commits{search ? " match" : " yet"}.</div>}
-        {groups.map((g) => (
+        {graph ? commits.map((c) => renderCommit(c)) : groups.map((g) => (
           <div key={g.day}>
             <div className="sticky top-0 z-10 border-b border-border bg-background/95 px-2 py-1 text-[11px] font-medium text-muted-foreground backdrop-blur">{g.day}</div>
-            {g.commits.map((c) => {
-              const isOpen = expanded === c.sha;
-              return (
-                <div key={c.sha} data-commit={c.short} className="border-b border-border/60">
-                  <button type="button" onClick={() => setExpanded(isOpen ? null : c.sha)} className="flex w-full items-start gap-1.5 px-2 py-1.5 text-left hover:bg-accent/50">
-                    {isOpen ? <ChevronDown className="mt-0.5 size-3.5 shrink-0" /> : <ChevronRight className="mt-0.5 size-3.5 shrink-0" />}
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5">
-                        <GitCommitHorizontal className="size-3.5 shrink-0 text-muted-foreground" />
-                        <span className="min-w-0 flex-1 truncate text-sm">{c.subject}</span>
-                        <Refs refs={c.refs} />
-                      </div>
-                      <div className="mt-0.5 flex gap-2 pl-5 text-[11px] text-muted-foreground">
-                        <span className="font-mono">{c.short}</span><span>{c.author}</span>
-                        <span title={c.date}>{relativeTime(c.date)}</span>
-                        {c.parents.length > 1 && <span>merge</span>}
-                      </div>
-                    </div>
-                  </button>
-                  {isOpen && <CommitDetail source={source} commit={c} />}
-                </div>
-              );
-            })}
+            {g.commits.map((c) => renderCommit(c))}
           </div>
         ))}
         {commits && more && commits.length > 0 && (
