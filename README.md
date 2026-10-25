@@ -1,36 +1,83 @@
-# Claude Desktop Client — v1.1.0
+# ClaudeDesktopClient
+Desktop client for Claude with local model support and MCP plugins.
 
-A desktop AI client for running models **locally on your own hardware**, with
-cloud models available when it's worth reaching for them. See `INVENTORY.md`
-for the full spec list and `TODO.md` for what's still outstanding.
+![JavaScript](https://img.shields.io/badge/Language-JavaScript-yellow)
 
-**390 assertions across 14 suites, all passing.**
+<!-- SCREENSHOT PLACEHOLDER: hero image of the main chat interface -->
+_Screenshot coming soon._
 
-An Electron desktop app that talks to **Claude in the cloud** *and* **your own local models**, with real **MCP plugins** that any of those models can use.
+## Features
+- **Local Model Support:** Run models locally on your own hardware via Ollama.
+- **Custom MCP Servers:** Connect custom MCP servers via standard IO or HTTP.
+- **Sidechain Router:** Automatically duck cloud models for local models based on request complexity.
+- **Privacy Gate:** Redact PII locally before anything reaches a cloud model.
+- **Workspace Panels:** Dockable, resizable panels for usage, logs, models, and health.
+- **Local API Gateway:** Exposes an OpenAI-compatible HTTP server on `127.0.0.1:8787`.
 
-The point of moving off the browser: the Electron main process is Node, so it can reach `localhost`. Ollama, LM Studio, and locally-spawned MCP servers all become reachable.
+## Architecture
 
----
-
-## Run it
-
-```bash
-npm install
-npm start          # builds the renderer, then launches the app
+```mermaid
+flowchart TD
+    App[src/App.jsx] --> Preload[electron/preload.js]
+    Preload --> Main[electron/main.js]
+    Main --> Providers[electron/providers.js]
+    Providers --> MCP[electron/mcp.js]
+    Providers --> Router[electron/router.js]
+    Providers --> Privacy[electron/privacy.js]
+    Providers --> Ollama[electron/ollama.js]
+    Main --> Gateway[electron/gateway.js]
+    Main --> Panels[electron/panels.js]
+    Panels --> SDK[public/panel-sdk.js]
 ```
 
-Dev mode with hot reload (two terminals):
+The application runs on Electron with context isolation enabled. The React frontend (`src/App.jsx`) communicates with the backend exclusively through `electron/preload.js`. The main process (`electron/main.js`) handles model streaming via `electron/providers.js`, runs local routing rules via `electron/router.js`, and serves the local API using `electron/gateway.js`. Sandboxed panels run securely and communicate via `public/panel-sdk.js`.
 
+## Quick start
+
+Install dependencies:
+`npm install`
+
+Run the application:
+`npm start`
+
+Run tests:
 ```bash
-npm run dev:renderer
-npm run dev:electron
+node test-backend.js
+node test-observability.js
+node test-integrations.js
+node test-library.js
+node test-panels.js
+node test-ollama.js
+node test-mcp.js
 ```
 
-Build a distributable:
+## Configuration
 
-```bash
-npm run package
-```
+| Variable | Purpose | Default |
+| -------- | ------- | ------- |
+| `CDC_TOKEN` | Bearer token for accessing the Local API gateway and MCP server. | `""` |
+| `CDC_PORT` | Port for the local MCP server. | `8787` |
+| `CDC_USER_DATA` | Overrides the Electron `userData` directory. | OS default |
+| `VITE_DEV_SERVER` | URL of the Vite dev server for hot reloading. | `http://localhost:5173` |
+
+## Screenshots
+
+<!-- SCREENSHOT PLACEHOLDER: hero image of the settings and integrations panel -->
+_Screenshot coming soon._
+
+## Roadmap
+
+- Support for `dataDir.json` to allow fully portable installations.
+- Connect real clients to the local server in testing.
+- End-to-end test the `llama.cpp` model download, extraction, and launch flow.
+- Add a local review pass to check code outputs against a frontier model.
+- Overhaul workspace panels with range pickers, actionable items, and system monitors.
+- Refactor legacy settings panels to remove inline styles.
+
+## License & credits
+
+[MIT License](LICENSE)
+Based on walladanger/ClaudeDesktopClient.
 
 ---
 
