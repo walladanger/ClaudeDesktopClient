@@ -9,7 +9,7 @@ _Screenshot coming soon._
 ## Features
 - **Local Model Support:** Run models locally on your own hardware via Ollama.
 - **Custom MCP Servers:** Connect custom MCP servers via standard IO or HTTP.
-- **Sidechain Router:** Automatically duck cloud models for local models based on request complexity.
+- **Sidechain Router:** Routes simple requests to a local model instead of the cloud based on request complexity.
 - **Privacy Gate:** Redact PII locally before anything reaches a cloud model.
 - **Workspace Panels:** Dockable, resizable panels for usage, logs, models, and health.
 - **Local API Gateway:** Exposes an OpenAI-compatible HTTP server on `127.0.0.1:8787`.
@@ -35,10 +35,25 @@ The application runs on Electron with context isolation enabled. The React front
 ## Quick start
 
 Install dependencies:
-`npm install`
+```bash
+npm install
+```
 
 Run the application:
-`npm start`
+```bash
+npm run build && electron .
+```
+
+Run in dev-mode with hot reloading (requires two terminals):
+```bash
+npm run dev:renderer
+npm run dev:electron
+```
+
+Build a distributable installer:
+```bash
+npm run package
+```
 
 Run tests:
 ```bash
@@ -76,14 +91,13 @@ _Screenshot coming soon._
 
 ## License & credits
 
-[MIT License](LICENSE)
-Based on walladanger/ClaudeDesktopClient.
+No license file yet.
 
 ---
 
 ## Detailed documentation
 
-The legacy details on model setup, observabillity, and integration setup can be found in our comprehensive documentation:
+The legacy details on model setup, observability, and integration setup can be found in our comprehensive documentation:
 - [Model setup, logs, and telemetry](docs/models-and-observability.md)
 - [Writing custom panels and security model](docs/panels-and-security.md)
 - [Connecting other apps via Local API or MCP](docs/integrations.md)
