@@ -20,3 +20,10 @@ and the flags `--output`, `--ext-diff`, `--textconv`, `-c`, `--git-dir`, `--work
 
 In layers this slots in beside `ProjectSourceAdapter` in `src/services`: components get a `GitSource` from `ServicesProvider`,
 never a runner. `test-git.js` (Node, real temp repo) is the reference test for the contract.
+
+## Rotated (horizontal) graph
+
+`renderGraphHorizontal(commits, { selected })` draws the same history on its side: one lane per branch (main on top, name pills on the
+left, oldest commit left, newest right), rounded curves where branches leave and rejoin. Lanes come from `layoutBranchLanes(commits)`
+(a branch owns its first-parent chain). It returns `{ svg, pillsSvg, graphSvg, ... }`; hosts put `pillsSvg` in a fixed column and
+`graphSvg` in a scroller, and treat `[data-sha]` as a clickable dot. Hosts add a Rotate button that flips vertical / horizontal.

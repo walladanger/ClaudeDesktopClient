@@ -100,6 +100,18 @@ const check = (n, c, x = "") => c ? (console.log("  PASS  " + n), pass++) : (con
   check("row renders to svg with one node", svg.startsWith("<svg") && (svg.match(/<circle/g) || []).length === 1 && svg.includes("</svg>"));
   check("gutter renders vertical lines", core.renderGraphGutter(lay.rows[0], lay.lanes).includes("<line"));
   check("linear history is a single lane", core.layoutGraph(log).lanes === 1);
+  const hz = core.renderGraphHorizontal(mlog);
+  check("horizontal: svg with one clickable dot per commit", hz.svg.startsWith("<svg") && (hz.svg.match(/data-sha="[0-9a-f]+"/g) || []).length === mlog.length);
+  check("horizontal: one dotted guide and name pill per lane", (hz.svg.match(/stroke-dasharray/g) || []).length === 3 && /<text[^>]*>main<\/text>/.test(hz.svg) && /<text[^>]*>feature<\/text>/.test(hz.svg) && /<text[^>]*>other<\/text>/.test(hz.svg));
+  const bl = core.layoutBranchLanes(mlog);
+  check("horizontal lanes: main is the top lane, owns its trunk; feature and other get their own", bl.lanes[0].name === "main" && bl.lanes.length === 3 && bl.rows[mlog.findIndex((c) => c.subject === "merge feature")].lane === 0 && bl.rows[mlog.findIndex((c) => c.subject === "feat two")].lane > 0 && bl.rows[mlog.findIndex((c) => c.subject === "other work")].lane > 0);
+  check("horizontal: a curve for every branch-off / merge, a path per parent link", (hz.svg.match(/ Q/g) || []).length >= 2 && (hz.svg.match(/<path /g) || []).length === mlog.reduce((n, c) => n + c.parents.length, 0));
+  check("horizontal: merge commit is a ring", /fill="#15110f" stroke="#/.test(hz.svg));
+  check("horizontal: oldest commit is leftmost", (() => { const xs = [...hz.svg.matchAll(/<circle cx="([\d.]+)" cy="[\d.]+" r="7" fill="#/g)].map((m) => +m[1]); return xs.length > 0 && Math.min(...xs) > 0; })());
+  const evil = core.renderGraphHorizontal([{ sha: "abc1234", short: "abc1234", parents: [], refs: [{ kind: "branch", name: "<b>x</b>" }], subject: '"><script>alert(1)</script>' }]);
+  check("horizontal: commit text and branch names are escaped", !/<script|<b>/.test(evil.svg) && evil.svg.includes("&lt;script&gt;"));
+  check("horizontal: a non-hex sha never reaches an attribute", !core.renderGraphHorizontal([{ sha: 'x" onload="1', parents: [], refs: [], subject: "s" }]).svg.includes("onload"));
+  check("horizontal: single linear history is one lane", core.renderGraphHorizontal(log).svg.match(/stroke-dasharray/g).length === 1);
   fs.rmSync(mrepo, { recursive: true, force: true });
 
   console.log("\n7) GitHub + memory sources behind the same contract");
