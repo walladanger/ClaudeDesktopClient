@@ -1,10 +1,10 @@
 @echo off
 setlocal enabledelayedexpansion
-title Carbon Desk Client
+title Panels
 cd /d "%~dp0"
 
 echo.
-echo   Carbon Desk Client
+echo   Panels
 echo   ==============
 echo.
 

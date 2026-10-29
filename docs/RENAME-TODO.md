@@ -1,4 +1,4 @@
-# Rename to "Carbon Desk Client" — follow-up for the next agent
+# Rename to "Panels" — follow-up for the next agent
 
 ## Done in this change (display name only)
 - Window titles and the in-app title bar text (`electron/main.js`, `src/App.jsx`)
@@ -7,7 +7,7 @@
 - `start.bat` window title and banner
 - `create-shortcut.ps1` shortcut name and description
 - `package.json` `productName` (top level and `build.productName`), so the
-  installer and app name read "Carbon Desk Client"
+  installer and app name read "Panels"
 - `test-newwindow-version.js` regexes updated to match
 
 ## Still to do (internal names, not yet changed)
@@ -36,7 +36,7 @@ don't just find-and-replace.
    Renaming it is a manual step on GitHub and needs the local clone's remote
    updated afterwards.
 7. **Installer.** After the rename, rebuild and check the .exe name, Start menu
-   entry and uninstaller all read "Carbon Desk Client".
+   entry and uninstaller all read "Panels".
 
 Known-good check: `node test-newwindow-version.js` should pass fully after
 item 2.

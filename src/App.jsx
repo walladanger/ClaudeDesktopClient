@@ -699,7 +699,7 @@ export default function App() {
       <div data-region="Title bar" style={{ height: 40, flexShrink: 0, background: c.chrome, borderBottom: `1px solid ${c.border}`, display: "flex", alignItems: "center", padding: platform === "darwin" ? "0 14px 0 84px" : "0 148px 0 14px", gap: 10, WebkitAppRegion: "drag", userSelect: "none" }}>
         <AtomLogo size={18} animated={settings.animatedLogo !== false} />
         <div style={{ fontSize: 13, fontWeight: 550, color: c.muted }}>
-          Carbon Desk Client{appVersion ? <span style={{ color: c.faint, fontWeight: 400 }}> v{appVersion}</span> : null}
+          Panels{appVersion ? <span style={{ color: c.faint, fontWeight: 400 }}> v{appVersion}</span> : null}
         </div>
         {/* Primary navigation. These are top-level destinations, not
             utilities, so they get labels and real presence. */}

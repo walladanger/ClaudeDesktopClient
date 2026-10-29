@@ -13,7 +13,7 @@ const logger = fs.readFileSync("electron/logger.js", "utf8");
 const settings = fs.readFileSync("src/Settings.jsx", "utf8");
 
 console.log("\n1) New window feature is wired end to end");
-check("main process creates a real second BrowserWindow", /function createChatWindow\(chatId, surface = "chat"\)/.test(main) && /new BrowserWindow\(\{[\s\S]{0,50}title: `Carbon Desk Client v\$\{app\.getVersion\(\)\}`/.test(main));
+check("main process creates a real second BrowserWindow", /function createChatWindow\(chatId, surface = "chat"\)/.test(main) && /new BrowserWindow\(\{[\s\S]{0,50}title: `Panels v\$\{app\.getVersion\(\)\}`/.test(main));
 check("popout gets its own preload (contextIsolation intact)", /preload: path\.join\(__dirname, "preload\.js"\)/.test(main.slice(main.indexOf("createChatWindow"))));
 check("IPC handler exists for opening a chat window", /ipcMain\.handle\("window:openChat"/.test(main));
 check("refuses with no chat id rather than opening something blank", /if \(!chatId\) return \{ ok: false, error:/.test(main));
@@ -44,10 +44,10 @@ check("selects that chat instead of defaulting to the most recent", /const match
 check("falls back sanely if the id doesn't match anything", /setActiveId\(match \? match\.id : s\.chats\[0\]\.id\)/.test(app));
 
 console.log("\n4) Version reaches every place asked for");
-check("OS window title carries the version", /title: `Carbon Desk Client v\$\{app\.getVersion\(\)\}`/.test(main));
-check("custom title bar text carries the version", /Carbon Desk Client\{appVersion \? <span[^>]*> v\{appVersion\}<\/span>/.test(app));
+check("OS window title carries the version", /title: `Panels v\$\{app\.getVersion\(\)\}`/.test(main));
+check("custom title bar text carries the version", /Panels\{appVersion \? <span[^>]*> v\{appVersion\}<\/span>/.test(app));
 check("renderer actually fetches the version on boot", /api\.info\(\)\.then\(\(i\) => setAppVersion\(i\.version\)\)/.test(app));
-check("plain-text session log header carries it", /`Carbon Desk Client v\$\{appVersion \|\| "\?"\}.*session log/.test(logger));
+check("plain-text session log header carries it", /`Panels v\$\{appVersion \|\| "\?"\}.*session log/.test(logger));
 check("rotating JSONL filename carries it, not just its contents", /const v = sessionVersion \? `-v\$\{sessionVersion\}` : "";/.test(logger) && /app-\$\{day\}\$\{v\}\.jsonl/.test(logger));
 check("logger.init actually receives the version from app.getVersion()", /logger\.init\(\{[^}]*appVersion: app\.getVersion\(\)/.test(main));
 check("Diagnostics panel displays it", /v\{appInfo\.version\} · Electron \{appInfo\.electron\}/.test(settings));
