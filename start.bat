@@ -1,10 +1,10 @@
 @echo off
 setlocal enabledelayedexpansion
-title Claude Desktop
+title Carbon Desk Client
 cd /d "%~dp0"
 
 echo.
-echo   Claude Desktop
+echo   Carbon Desk Client
 echo   ==============
 echo.
 

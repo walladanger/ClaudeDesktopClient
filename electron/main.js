@@ -608,7 +608,7 @@ process.on("uncaughtException", (err) => {
   if (!win) {
     try {
       dialog.showErrorBox(
-        "Claude Desktop crashed during startup",
+        "Carbon Desk Client crashed during startup",
         `${err.message}\n\nFull details: ${logger.sessionLogPath() || logger.logDir()}`
       );
     } catch { /* dialog may not be available yet */ }
@@ -641,7 +641,7 @@ const popouts = new Set();
 
 function createChatWindow(chatId, surface = "chat") {
   const popout = new BrowserWindow({
-    title: `Claude Desktop v${app.getVersion()}`,
+    title: `Carbon Desk Client v${app.getVersion()}`,
     width: 860, height: 720, minWidth: 560, minHeight: 420,
     titleBarStyle: process.platform === "darwin" ? "hiddenInset" : "hidden",
     ...(process.platform !== "darwin"
@@ -691,7 +691,7 @@ ipcMain.handle("window:openChat", (_e, chatId) => {
 
 function createWindow() {
   win = new BrowserWindow({
-    title: `Claude Desktop v${app.getVersion()}`,
+    title: `Carbon Desk Client v${app.getVersion()}`,
     width: 1180, height: 800, minWidth: 760, minHeight: 520,
     // Frameless everywhere. On Windows/Linux the native bar would otherwise
     // inherit the OS accent colour (that purple), which fights the app theme.
@@ -719,7 +719,7 @@ function createWindow() {
     // Catch the packaging mistake that produces a permanently blank window.
     log.error("window.missingRenderer", { indexPath, appPath: app.getAppPath() });
     dialog.showErrorBox(
-      "Claude Desktop is missing files",
+      "Carbon Desk Client is missing files",
       `The interface build was not found at:\n${indexPath}\n\n` +
       `If this is a portable copy, the folder may be incomplete — try extracting the zip again.\n\n` +
       `Log: ${logger.sessionLogPath() || logger.logDir()}`
@@ -762,7 +762,7 @@ function createWindow() {
     log.error("window.loadFailed", { errorCode, errorDescription, validatedURL, isMainFrame });
     if (isMainFrame) {
       dialog.showErrorBox(
-        "Claude Desktop could not start",
+        "Carbon Desk Client could not start",
         `The interface failed to load.\n\n${errorDescription} (${errorCode})\n${validatedURL}\n\n` +
         `A full log has been written to:\n${logger.sessionLogPath() || logger.logDir()}\n\n` +
         `Sending that file is usually enough to identify the cause.`

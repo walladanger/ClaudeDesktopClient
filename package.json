@@ -1,6 +1,6 @@
 {
   "name": "claudedesktopclient",
-  "productName": "ClaudeDesktopClient",
+  "productName": "Carbon Desk Client",
   "version": "1.3.9",
   "description": "Desktop client for Claude with local model support and MCP plugins",
   "main": "electron/main.js",
@@ -50,7 +50,7 @@
   },
   "build": {
     "appId": "com.warwick.claudedesktopclient",
-    "productName": "ClaudeDesktopClient",
+    "productName": "Carbon Desk Client",
     "files": [
       "dist/**/*",
       "electron/**/*",
