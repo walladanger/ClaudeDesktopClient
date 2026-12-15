@@ -16,7 +16,7 @@
     "bench:list": "node bench-runner.js --list"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.12.0",
+    "@modelcontextprotocol/sdk": "^1.32.0",
     "@radix-ui/react-dialog": "^1.1.23",
     "@radix-ui/react-label": "^2.1.15",
     "@radix-ui/react-scroll-area": "^1.2.18",
@@ -40,12 +40,12 @@
   "devDependencies": {
     "@vitejs/plugin-react": "^4.3.4",
     "cross-env": "^7.0.3",
-    "electron": "^33.2.0",
+    "electron": "^42.11.16",
     "lucide-react": "^1.28.0",
-    "puppeteer": "^25.6.0",
+    "puppeteer": "^25.19.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "vite": "^5.4.11"
+    "vite": "^8.4.4"
   },
   "build": {
     "appId": "com.warwick.claudedesktopclient",
