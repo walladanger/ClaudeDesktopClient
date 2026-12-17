@@ -236,6 +236,14 @@ contextBridge.exposeInMainWorld("api", {
     openScreenshots: () => ipcRenderer.invoke("debug:openScreenshots"),
   },
 
+  // Read-only git for the Git panel. Parsing is in src/shared/gitCore.js.
+  git: {
+    run: (args) => ipcRenderer.invoke("git:run", args),
+    getRepo: () => ipcRenderer.invoke("git:getRepo"),
+    setRepo: (dir) => ipcRenderer.invoke("git:setRepo", dir),
+    pickRepo: () => ipcRenderer.invoke("git:pickRepo"),
+  },
+
   // Production / fine-tuning notes (append-only store in the main process).
   notes: {
     list: (opts) => ipcRenderer.invoke("notes:list", opts),

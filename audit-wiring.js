@@ -182,7 +182,7 @@ let jsxBad=0;
 for(const f of renderer){
   // .tsx files are upstream and verified by verify-ui.mjs; their TS generics
   // (React.createContext<Foo>) look like JSX to a regex.
-  if(f.endsWith(".tsx")) continue;
+  if(f.endsWith(".tsx")||f.endsWith(".d.ts")) continue;
   const src=read(f);
   const defined=new Set();
   for(const m of src.matchAll(/import\s+(\w+)\s*(?:,|from)/g)) defined.add(m[1]);
