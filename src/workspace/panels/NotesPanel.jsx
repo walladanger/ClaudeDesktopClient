@@ -70,12 +70,12 @@ export function NotesPanel() {
 
   const visible = useMemo(() => (notes || []).filter((n) =>
     (showHidden ? n.deleted : !n.deleted) &&
-    (status === "all" || n.status === status) &&
+    (status === "all" || (status === "done") === (n.status === "done")) && // "Open" = everything not done (open + plan + doing)
     (kind === "all" || n.kind === kind)), [notes, status, kind, showHidden]);
 
   const counts = useMemo(() => {
     const live = (notes || []).filter((n) => !n.deleted);
-    return { open: live.filter((n) => n.status === "open").length, done: live.filter((n) => n.status === "done").length,
+    return { open: live.filter((n) => n.status !== "done").length, done: live.filter((n) => n.status === "done").length,
       hidden: (notes || []).filter((n) => n.deleted).length };
   }, [notes]);
 
@@ -131,6 +131,8 @@ export function NotesPanel() {
                 <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
                   <Badge variant={n.kind === "bug" ? "destructive" : "secondary"} className="gap-1"><K.icon className="size-3" />{K.label}</Badge>
                   <span className="tabular-nums">{n.createdAt.slice(0, 16).replace("T", " ")}</span>
+                  {n.status === "plan" && <span className="font-medium text-primary" title="A fix is being planned">planning</span>}
+                  {n.status === "doing" && <span className="font-medium text-primary" title="Being worked on">doing{n.branch ? ` · ${n.branch}` : ""}</span>}
                   {n.revisions > 0 && <span title="Edited - earlier versions stay in the history">edited</span>}
                   {n.target?.window && n.target.window !== "main" && <span>{n.target.window} window</span>}
                 </div>

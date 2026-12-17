@@ -1709,6 +1709,7 @@ ipcMain.handle("notes:add", (_e, payload = {}) => {
 });
 
 ipcMain.handle("notes:update", (_e, id, patch) => notes.update(id, patch || {}));
+ipcMain.handle("notes:history", (_e, id) => notes.history(String(id || "")));
 ipcMain.handle("notes:remove", (_e, id) => notes.remove(id));
 ipcMain.handle("notes:restore", (_e, id) => notes.restore(id));
 

@@ -12,6 +12,7 @@ import { useDefaultLayout } from "react-resizable-panels";
 import { UsagePanel, LogsPanel, ModelsPanel, PluginsPanel, HealthPanel, PerfPanel, BenchPanel } from "./workspace/panels/builtin.jsx";
 import { NotesPanel } from "./workspace/panels/NotesPanel.jsx";
 import { GitPanel } from "./workspace/panels/GitPanel.jsx";
+import { BoardPanel } from "./workspace/panels/BoardPanel.jsx";
 
 const api = window.api;
 
@@ -132,6 +133,7 @@ export const SURFACES = {
   bench: { id: "bench", label: "Benchmarks", group: "Panels", component: BenchPanel },
   notes: { id: "notes", label: "Notes", group: "Panels", component: NotesPanel },
   git: { id: "git", label: "Git", group: "Panels", component: GitPanel },
+  board: { id: "board", label: "Board", group: "Panels", component: BoardPanel },
   empty: { id: "empty", label: "Empty", group: "Other" },
 };
 

@@ -1,13 +1,13 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   GitCommitHorizontal, GitBranch, RefreshCw, FolderOpen, Search, ChevronRight, ChevronDown, Globe, HardDrive,
-  FileDiff, Copy, ArrowUp, ArrowDown, Waypoints,
+  FileDiff, Copy, ArrowUp, ArrowDown, Waypoints, RotateCw,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "@/components/ui/sonner";
 import {
-  createRunnerSource, createGitHubSource, groupByDay, relativeTime, commitsToMarkdown, layoutGraph, renderGraphRow, renderGraphGutter,
+  createRunnerSource, createGitHubSource, groupByDay, relativeTime, commitsToMarkdown, layoutGraph, renderGraphRow, renderGraphGutter, renderGraphHorizontal,
 } from "../../shared/gitCore.js";
 
 const api = window.api;
@@ -43,6 +43,29 @@ function DiffView({ text }) {
       ))}
       {cut && <div className="text-muted-foreground">… {lines.length - 600} more lines</div>}
     </pre>
+  );
+}
+
+/** The branch graph on its side: a lane per branch, oldest at the left, newest at the right. Click a dot to open that commit. */
+function HorizontalGraph({ commits, selected, onSelect }) {
+  const box = useRef(null);
+  const prev = useRef({ w: 0, first: null });
+  const drawn = useMemo(() => renderGraphHorizontal(commits, { selected }), [commits, selected]);
+  useLayoutEffect(() => {
+    const el = box.current; if (!el) return;
+    const last = prev.current;
+    const first = commits[commits.length - 1]?.sha;
+    // First draw: show the newest commits (right edge). Older commits loaded later appear on the left: keep the view where it was.
+    el.scrollLeft = last.w && last.first !== first ? el.scrollLeft + (el.scrollWidth - last.w) : last.w ? el.scrollLeft : el.scrollWidth;
+    prev.current = { w: el.scrollWidth, first };
+  }, [drawn, commits]);
+  return (
+    <div className="flex border-b border-border bg-card/40" data-region="Horizontal branch graph">
+      <div className="shrink-0" dangerouslySetInnerHTML={{ __html: drawn.pillsSvg }} />
+      <div ref={box} className="min-w-0 flex-1 overflow-x-auto"
+        onClick={(e) => { const g = e.target.closest?.("[data-sha]"); if (g?.dataset.sha) onSelect(g.dataset.sha); }}
+        dangerouslySetInnerHTML={{ __html: drawn.graphSvg }} />
+    </div>
   );
 }
 
@@ -111,6 +134,7 @@ export function GitPanel() {
   const [expanded, setExpanded] = useState(null);
   const [more, setMore] = useState(true);
   const [graphOn, setGraphOn] = useState(() => { try { return localStorage.getItem("cdc.git.graph") !== "0"; } catch { return true; } });
+  const [orient, setOrient] = useState(() => { try { return localStorage.getItem("cdc.git.orient") === "h" ? "h" : "v"; } catch { return "v"; } });
   const headRef = useRef("");
 
   useEffect(() => { api.git.getRepo().then(setRepoPath); }, []);
@@ -177,6 +201,9 @@ export function GitPanel() {
   const graph = useMemo(() => (graphOn && !search && commits?.length ? layoutGraph(commits) : null), [graphOn, search, commits]);
   const rowOf = useMemo(() => new Map((graph?.rows || []).map((r) => [r.sha, r])), [graph]);
   const toggleGraph = () => setGraphOn((v) => { const n = !v; try { localStorage.setItem("cdc.git.graph", n ? "1" : "0"); } catch { /* ignore */ } return n; });
+  const rotateGraph = () => setOrient((v) => { const n = v === "h" ? "v" : "h"; try { localStorage.setItem("cdc.git.orient", n); } catch { /* ignore */ } return n; });
+  const horizontal = !!graph && orient === "h";
+  const picked = horizontal ? (commits || []).find((c) => c.sha === expanded) : null;
   const dirty = status?.files?.length || 0;
 
   const renderCommit = (c) => {
@@ -231,6 +258,7 @@ export function GitPanel() {
         )}
         <span className="flex-1" />
         <Button size="icon-sm" variant={graphOn ? "secondary" : "ghost"} onClick={toggleGraph} title="Branch graph" aria-pressed={graphOn}><Waypoints className="size-4" /></Button>
+        {graphOn && <Button size="icon-sm" variant={orient === "h" ? "secondary" : "ghost"} onClick={rotateGraph} title={orient === "h" ? "Rotate graph to vertical" : "Rotate graph to horizontal"} aria-pressed={orient === "h"}><RotateCw className="size-4" /></Button>}
         <Button size="icon-sm" variant="ghost" onClick={copyChangelog} title="Copy shown commits as markdown"><Copy className="size-4" /></Button>
         <Button size="icon-sm" variant="ghost" onClick={() => load()} title="Refresh"><RefreshCw className="size-4" /></Button>
       </div>
@@ -269,7 +297,15 @@ export function GitPanel() {
         {err && <div className="p-3 text-xs text-red-500">{err}</div>}
         {source && commits === null && !err && <div className="p-3 text-xs text-muted-foreground">Loading…</div>}
         {commits && !commits.length && !err && <div className="p-4 text-center text-xs text-muted-foreground">No commits{search ? " match" : " yet"}.</div>}
-        {graph ? commits.map((c) => renderCommit(c)) : groups.map((g) => (
+        {horizontal && (
+          <>
+            <HorizontalGraph commits={commits} selected={expanded} onSelect={(sha) => setExpanded((v) => (v === sha ? null : sha))} />
+            {picked
+              ? <div data-region="Selected commit"><div className="border-b border-border px-3 py-1.5 text-xs font-medium">{picked.subject} <span className="font-mono text-muted-foreground">{picked.short}</span></div><CommitDetail source={source} commit={picked} /></div>
+              : <div className="p-3 text-center text-xs text-muted-foreground">Click a dot to see that commit.</div>}
+          </>
+        )}
+        {horizontal ? null : graph ? commits.map((c) => renderCommit(c)) : groups.map((g) => (
           <div key={g.day}>
             <div className="sticky top-0 z-10 border-b border-border bg-background/95 px-2 py-1 text-[11px] font-medium text-muted-foreground backdrop-blur">{g.day}</div>
             {g.commits.map((c) => renderCommit(c))}
