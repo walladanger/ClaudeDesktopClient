@@ -292,8 +292,9 @@ const metrics = need("./metrics");
 const bench = need("./bench");
 const office = need("./office");
 const providerCatalog = need("./provider-catalog");
+const notes = need("./notes");
 
-log.info("boot.modulesReady", { count: 13 });
+log.info("boot.modulesReady", { count: 14 });
 
 // Panels load from their own origin so they can never touch the renderer's
 // context. Registered before app-ready, as Electron requires.
@@ -330,6 +331,15 @@ function initObservability() {
   engines.init(app.getPath("userData"));
   panelBridge.setLogger?.(logger.scoped("panels"));
   panels.init(app.getPath("userData"));
+  notes.setLogger(logger.scoped("notes"));
+  notes.init(app.getPath("userData"));
+  // Every window (main + pop-outs) hears about note changes, so a panel popped
+  // out to its own window stays live.
+  notes.subscribe((rec) => {
+    for (const w of BrowserWindow.getAllWindows()) {
+      if (!w.isDestroyed()) w.webContents.send("notes:changed", { id: rec.id, op: rec.op });
+    }
+  });
   mcp.setLogger?.(logger.scoped("mcp"));
 
   // Stream new log records to the renderer's live viewer.
@@ -1670,6 +1680,64 @@ ipcMain.handle("debug:screenshot", async (_e, targetPath) => {
 });
 
 ipcMain.handle("debug:openScreenshots", () => shell.openPath(path.join(app.getPath("userData"), "screenshots")));
+
+/* ------------------------------- notes ---------------------------------- */
+/*
+ * Production / fine-tuning notes. The capture handler screenshots whichever
+ * window ASKED (so a popped-out panel captures itself, not the main window),
+ * optionally cropped to a rect in CSS pixels.
+ */
+
+ipcMain.handle("notes:list", (_e, opts) => notes.list(opts || {}));
+
+ipcMain.handle("notes:shot", (_e, file) => notes.shotDataUrl(file));
+
+ipcMain.handle("notes:add", (_e, payload = {}) => {
+  try {
+    const note = notes.add({
+      ...payload,
+      context: { version: app.getVersion(), platform: process.platform, ...(payload.context || {}) },
+    });
+    return { ok: true, note };
+  } catch (e) {
+    log.error("notes.addFailed", { error: e.message });
+    return { ok: false, error: e.message };
+  }
+});
+
+ipcMain.handle("notes:update", (_e, id, patch) => notes.update(id, patch || {}));
+ipcMain.handle("notes:remove", (_e, id) => notes.remove(id));
+ipcMain.handle("notes:restore", (_e, id) => notes.restore(id));
+
+ipcMain.handle("notes:capture", async (e, rect) => {
+  try {
+    const w = BrowserWindow.fromWebContents(e.sender);
+    if (!w || w.isDestroyed()) return { ok: false, error: "no window to capture" };
+    const r = rect && rect.width > 0 && rect.height > 0
+      ? { x: Math.max(0, Math.round(rect.x)), y: Math.max(0, Math.round(rect.y)),
+          width: Math.round(rect.width), height: Math.round(rect.height) }
+      : undefined;
+    const image = await w.webContents.capturePage(r);
+    const { width, height } = image.getSize();
+    return { ok: true, dataUrl: `data:image/png;base64,${image.toPNG().toString("base64")}`, width, height };
+  } catch (err) {
+    log.error("notes.captureFailed", { error: err.message });
+    return { ok: false, error: err.message };
+  }
+});
+
+ipcMain.handle("notes:export", (_e, format) => {
+  try {
+    const out = format === "json" ? notes.exportJson() : notes.exportMarkdown();
+    shell.showItemInFolder(out.file);
+    return { ok: true, ...out };
+  } catch (err) {
+    log.error("notes.exportFailed", { error: err.message });
+    return { ok: false, error: err.message };
+  }
+});
+
+ipcMain.handle("notes:openFolder", () => shell.openPath(notes.dir()));
 
 /* ------------------------------ files --------------------------------- */
 
