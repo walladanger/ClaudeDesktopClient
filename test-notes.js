@@ -51,19 +51,21 @@ check("thumbnail round-trips", (notes.shotDataUrl(a.shot) || "").startsWith("dat
 console.log("\n4) A torn last line does not hide earlier notes");
 fs.appendFileSync(file, '{"op":"add","id":"broken","ki');
 check("still lists everything", notes.list().length === 3);
+const recovery = notes.add({ text: "Recovered after a torn line" });
+check("the next append is independently readable", notes.get(recovery.id)?.text === recovery.text);
 
 console.log("\n5) Export");
 const md = notes.exportMarkdown();
 const text = fs.readFileSync(md.file, "utf8");
-check("markdown production list written to exports/", md.file.includes(path.join("notes", "exports")) && md.count === 3);
+check("markdown production list written to exports/", md.file.includes(path.join("notes", "exports")) && md.count === 4);
 check("contains the region path", text.includes("Chat > Composer > Send"));
 check("links the screenshot relative to exports/", text.includes(`../shots/${a.shot}`));
 check("marks done items", /- \[x\] \*\*bug\*\*/.test(text) && /- \[ \] \*\*idea\*\*/.test(text));
 const js = notes.exportJson();
 const parsed = JSON.parse(fs.readFileSync(js.file, "utf8"));
-check("json export carries notes and full event history", parsed.notes.length === 3 && parsed.events.length === 7);
+check("json export carries notes and full event history", parsed.notes.length === 4 && parsed.events.length === 8);
 const md2 = notes.exportMarkdown();
-check("exports never overwrite each other", md2.file !== md.file || fs.existsSync(md.file));
+check("exports never overwrite each other", md2.file !== md.file && fs.readFileSync(md.file, "utf8") === text);
 
 console.log("\n6) Logger is append-only");
 const logger = require("./electron/logger");

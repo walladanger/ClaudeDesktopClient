@@ -47,7 +47,8 @@ function newId() {
 function append(event) {
   if (!root) throw new Error("notes not initialised");
   const rec = { ts: new Date().toISOString(), ...event };
-  fs.appendFileSync(eventsFile(), JSON.stringify(rec) + "\n");
+  // Start on a fresh line even if the previous write stopped mid-record.
+  fs.appendFileSync(eventsFile(), "\n" + JSON.stringify(rec) + "\n");
   try { listener?.(rec); } catch { /* a subscriber must not break the write */ }
   return rec;
 }
@@ -169,6 +170,14 @@ function shotDataUrl(file) {
 /* ------------------------------- export -------------------------------- */
 
 const stamp = () => new Date().toISOString().replace(/[:.]/g, "-");
+function writeExport(name, ext, data) {
+  const timestamp = stamp();
+  for (let suffix = 0; ; suffix++) {
+    const file = path.join(root, "exports", `${name}-${timestamp}${suffix ? "-" + suffix : ""}.${ext}`);
+    try { fs.writeFileSync(file, data, { flag: "wx" }); return file; }
+    catch (error) { if (error.code !== "EEXIST") throw error; }
+  }
+}
 
 function whereLine(n) {
   const t = n.target;
@@ -211,17 +220,15 @@ function exportMarkdown({ includeDone = true } = {}) {
   };
   section("Open", rows.filter((n) => n.status === "open"));
   section("Done", rows.filter((n) => n.status === "done"));
-  const file = path.join(root, "exports", `production-list-${stamp()}.md`);
-  fs.writeFileSync(file, lines.join("\n"));
+  const file = writeExport("production-list", "md", lines.join("\n"));
   log.info("notes.exported", { format: "md", file, count: rows.length });
   return { file, count: rows.length };
 }
 
 /** Full-fidelity export: every note's current state, plus the whole event history. */
 function exportJson() {
-  const file = path.join(root, "exports", `notes-${stamp()}.json`);
   const data = { exportedAt: new Date().toISOString(), notes: list({ includeDeleted: true }), events: readEvents() };
-  fs.writeFileSync(file, JSON.stringify(data, null, 2));
+  const file = writeExport("notes", "json", JSON.stringify(data, null, 2));
   log.info("notes.exported", { format: "json", file, count: data.notes.length });
   return { file, count: data.notes.length };
 }
